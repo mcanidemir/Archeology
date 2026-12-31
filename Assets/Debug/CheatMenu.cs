@@ -170,6 +170,47 @@ namespace Archeology.Debugging
                 statusFeedbackText.text = "Granted +5 TNT, +5 Flares, +5 Espresso!";
         }
 
+        private void OnGrantDinoBones()
+        {
+            PlayerInventory inv = FindFirstObjectByType<PlayerInventory>();
+            if (inv == null)
+                return;
+
+            // Ensure satchel has room for testing
+            if (inv.MaxCapacity < inv.Count + 36)
+                inv.SetMaxCapacity(inv.Count + 36);
+
+            DinosaurSpecies[] allSpecies = { DinosaurSpecies.TRex, DinosaurSpecies.Triceratops, DinosaurSpecies.Velociraptor };
+            int added = 0;
+            for (int s = 0; s < allSpecies.Length; s++)
+            {
+                DinosaurSpecies sp = allSpecies[s];
+                GameObject bonePrefab = Archeology.Prefabs.PrefabRegistry.GetDinoBone(sp, isRare: false);
+                GameObject rareBonePrefab = Archeology.Prefabs.PrefabRegistry.GetDinoBone(sp, isRare: true) ?? bonePrefab;
+                ArtifactRarity rar = sp == DinosaurSpecies.TRex ? ArtifactRarity.Legendary
+                    : (sp == DinosaurSpecies.Triceratops ? ArtifactRarity.Epic : ArtifactRarity.Rare);
+
+                for (int i = 0; i < 10; i++)
+                {
+                    string boneName = CollectibleArtifact.PickBoneNameForSpecies(sp, i);
+                    InventoryItem cleanBone = new InventoryItem(boneName, bonePrefab, new bool[6], null, null, false, rar, sp, isRareDinoBone: false);
+                    if (inv.TryAddItem(cleanBone))
+                        added++;
+                }
+
+                for (int r = 0; r < 2; r++)
+                {
+                    string rareName = CollectibleArtifact.PickRareBoneNameForSpecies(sp, r);
+                    InventoryItem cleanRare = new InventoryItem(rareName, rareBonePrefab, new bool[6], null, null, false, ArtifactRarity.Legendary, sp, isRareDinoBone: true);
+                    if (inv.TryAddItem(cleanRare))
+                        added++;
+                }
+            }
+
+            if (statusFeedbackText != null)
+                statusFeedbackText.text = $"Added {added} Clean Bones (10 Normal + 2 Rare of each Dino)!";
+        }
+
         private void RefreshButtonStates()
         {
             EconomyManager econ = EconomyManager.Instance;
@@ -214,7 +255,7 @@ namespace Archeology.Debugging
             scaler.matchWidthOrHeight = 1f;
             canvasObj.AddComponent<GraphicRaycaster>();
 
-            panelRoot = CreateRect("CheatPanelOuter", canvasObj.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -210f), new Vector2(230f, 210f));
+            panelRoot = CreateRect("CheatPanelOuter", canvasObj.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-240f, -270f), new Vector2(240f, 270f));
             panelRoot.AddComponent<Image>().color = InkBlack;
 
             GameObject inner = CreateRect("CheatPanelInner", panelRoot.transform, Vector2.zero, Vector2.one, new Vector2(5f, 5f), new Vector2(-5f, -5f));
@@ -239,6 +280,7 @@ namespace Archeology.Debugging
             CreateCheatButton(inner.transform, "FULL UPGRADES", DeepUmber, GoldBright, 54f, OnFullUpgrades);
             CreateCheatButton(inner.transform, "CLEAR ALL DIRT", DeepUmber, GoldBright, 54f, OnClearAllDirt);
             CreateCheatButton(inner.transform, "+5 ALL CONSUMABLES", DeepUmber, GoldBright, 54f, OnGrantConsumables);
+            CreateCheatButton(inner.transform, "+10 EACH DINO BONE (CLEAN)", DeepUmber, GoldBright, 54f, OnGrantDinoBones);
 
             statusFeedbackText = CreateText("Status", inner.transform, "Ready", 16, FontStyle.Italic, new Color(0.88f, 0.78f, 0.56f, 1f), TextAnchor.MiddleCenter);
             statusFeedbackText.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;

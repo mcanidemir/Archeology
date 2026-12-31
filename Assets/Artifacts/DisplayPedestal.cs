@@ -157,7 +157,7 @@ namespace Archeology.Artifacts
 
             GameObject prefabToUse = item.SourcePrefab != null
                 ? item.SourcePrefab
-                : Resources.Load<GameObject>($"Artifacts/Artifact_{item.Rarity}");
+                : Archeology.Prefabs.PrefabRegistry.GetArtifact(item.Rarity);
             GameObject instance;
             if (prefabToUse != null)
             {
@@ -241,7 +241,7 @@ namespace Archeology.Artifacts
 
             string label = string.IsNullOrEmpty(displayName) ? "Relic Cube" : displayName;
             ArtifactRarity parsedRarity = CollectibleArtifact.ParseRarityFromName(label);
-            GameObject netPrefab = Resources.Load<GameObject>($"Artifacts/Artifact_{parsedRarity}") ?? defaultArtifactPrefab;
+            GameObject netPrefab = Archeology.Prefabs.PrefabRegistry.GetArtifact(parsedRarity) ?? defaultArtifactPrefab;
 
             GameObject instance = netPrefab != null
                 ? Instantiate(netPrefab, parent)

@@ -21,65 +21,92 @@ namespace Archeology.Museum.Editor
     public static class GrandMuseumBuilder
     {
         private const string ConfigPath = "Assets/Museum/DefaultMuseumConfig.asset";
-        private const string PitDepth32mVersionKey = "Archeology_PitDepth32m_v1";
+        private const string PitDepth100mVersionKey = "Archeology_PitDepth100mExpanded_v1";
 
         static GrandMuseumBuilder()
         {
-            EditorApplication.delayCall += EnsureExistingScenePitIs32mDeep;
+            EditorApplication.delayCall += EnsureExistingScenePitIs100mDeep;
         }
 
-        private static void EnsureExistingScenePitIs32mDeep()
+        private static void EnsureExistingScenePitIs100mDeep()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorPrefs.GetBool(PitDepth32mVersionKey, false))
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorPrefs.GetBool(PitDepth100mVersionKey, false))
                 return;
 
-            ApplyPitDepth32mToActiveScene();
-            EditorPrefs.SetBool(PitDepth32mVersionKey, true);
+            ApplyPitDepth100mToActiveScene();
+            EditorPrefs.SetBool(PitDepth100mVersionKey, true);
         }
 
-        [MenuItem("Tools/Archeology/Deepen Courtyard Dig Pit to 32m")]
-        public static void ApplyPitDepth32mToActiveScene()
+        [MenuItem("Tools/Archeology/Expand Courtyard Dig Pit to 100m Deep & Outer Walls")]
+        public static void ApplyPitDepth100mToActiveScene()
         {
-            const float digDepth = 32.0f;
+            const float digDepth = 100.0f;
+            const float digW = 21.5f;      // X = -2.5 .. +19.0 (flush to East outer wall!)
+            const float digD = 32.45f;     // Z = 35.0 .. +67.45 (flush to North outer wall!)
+            const float digCenterX = 8.25f;
+            const float digCenterZ = 51.225f;
             bool modified = false;
 
-            GameObject bedrock = GameObject.Find("DigPit_BedrockFloor");
-            if (bedrock != null)
+            // Hide old narrow East & North walkways/curbs so dirt fills flush to the outer walls
+            string[] disableNames = { "CourtyardFloor_EastEdge", "CourtyardFloor_NorthEdge", "Curb_East", "Curb_North" };
+            for (int i = 0; i < disableNames.Length; i++)
             {
-                Vector3 p = bedrock.transform.localPosition;
-                bedrock.transform.localPosition = new Vector3(p.x, -digDepth, p.z);
-                PrefabUtility.RecordPrefabInstancePropertyModifications(bedrock.transform);
-                modified = true;
-            }
-
-            string[] wallNames = { "DigPitWall_West", "DigPitWall_East", "DigPitWall_South", "DigPitWall_North" };
-            for (int i = 0; i < wallNames.Length; i++)
-            {
-                GameObject wall = GameObject.Find(wallNames[i]);
-                if (wall != null)
+                GameObject obj = GameObject.Find(disableNames[i]);
+                if (obj != null && obj.activeSelf)
                 {
-                    Vector3 p = wall.transform.localPosition;
-                    Vector3 s = wall.transform.localScale;
-                    wall.transform.localPosition = new Vector3(p.x, 0.20f - digDepth * 0.5f, p.z);
-                    wall.transform.localScale = new Vector3(s.x, digDepth + 0.2f, s.z);
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(wall.transform);
+                    obj.SetActive(false);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(obj);
                     modified = true;
                 }
             }
 
+            // Update South & West curbs to match expanded pit span
+            GameObject curbSouth = GameObject.Find("Curb_South");
+            if (curbSouth != null)
+            {
+                curbSouth.transform.localPosition = new Vector3(digCenterX, 0.30f, 34.80f);
+                curbSouth.transform.localScale = new Vector3(digW + 0.6f, 0.24f, 0.35f);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(curbSouth.transform);
+                modified = true;
+            }
+            GameObject curbWest = GameObject.Find("Curb_West");
+            if (curbWest != null)
+            {
+                curbWest.transform.localPosition = new Vector3(-2.70f, 0.30f, digCenterZ);
+                curbWest.transform.localScale = new Vector3(0.35f, 0.24f, digD + 0.6f);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(curbWest.transform);
+                modified = true;
+            }
+
+            GameObject bedrock = GameObject.Find("DigPit_BedrockFloor");
+            if (bedrock != null)
+            {
+                bedrock.transform.localPosition = new Vector3(digCenterX, -digDepth, digCenterZ);
+                bedrock.transform.localScale = new Vector3(digW + 2.0f, 0.4f, digD + 2.0f);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(bedrock.transform);
+                modified = true;
+            }
+
+            UpdateWall("DigPitWall_West",  new Vector3(-2.75f, 0.20f - digDepth * 0.5f, digCenterZ), new Vector3(0.5f, digDepth + 0.4f, digD + 0.6f), ref modified);
+            UpdateWall("DigPitWall_East",  new Vector3(19.25f, 0.20f - digDepth * 0.5f, digCenterZ), new Vector3(0.5f, digDepth + 0.4f, digD + 0.6f), ref modified);
+            UpdateWall("DigPitWall_South", new Vector3(digCenterX, 0.20f - digDepth * 0.5f, 34.75f), new Vector3(digW + 1.0f, digDepth + 0.4f, 0.5f), ref modified);
+            UpdateWall("DigPitWall_North", new Vector3(digCenterX, 0.20f - digDepth * 0.5f, 67.70f), new Vector3(digW + 1.0f, digDepth + 0.4f, 0.5f), ref modified);
+
             GameObject dirtObj = GameObject.Find("CourtyardDigSite_Main");
             if (dirtObj != null)
             {
-                Vector3 p = dirtObj.transform.localPosition;
-                dirtObj.transform.localPosition = new Vector3(p.x, 0.20f - digDepth, p.z);
+                dirtObj.transform.localPosition = new Vector3(digCenterX, 0.20f - digDepth, digCenterZ);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(dirtObj.transform);
 
                 DiggableDirtPatch dirtComp = dirtObj.GetComponent<DiggableDirtPatch>();
                 if (dirtComp != null)
                 {
                     SerializedObject so = new SerializedObject(dirtComp);
-                    SerializedProperty heightProp = so.FindProperty("height");
-                    if (heightProp != null) heightProp.floatValue = digDepth;
+                    if (so.FindProperty("width") != null) so.FindProperty("width").floatValue = digW + 0.4f;
+                    if (so.FindProperty("length") != null) so.FindProperty("length").floatValue = digD + 0.4f;
+                    if (so.FindProperty("height") != null) so.FindProperty("height").floatValue = digDepth;
+                    if (so.FindProperty("voxelSize") != null) so.FindProperty("voxelSize").floatValue = 0.80f;
+                    if (so.FindProperty("chunksPerAxis") != null) so.FindProperty("chunksPerAxis").intValue = 4;
                     so.ApplyModifiedPropertiesWithoutUndo();
                     PrefabUtility.RecordPrefabInstancePropertyModifications(dirtComp);
                     dirtComp.ResetDirt();
@@ -95,7 +122,19 @@ namespace Archeology.Museum.Editor
                     EditorSceneManager.MarkSceneDirty(scene);
                     EditorSceneManager.SaveScene(scene);
                 }
-                Debug.Log("[Archeology] Deepened Courtyard Dig Pit, retaining walls, and bedrock to 32m!");
+                Debug.Log("[Archeology] Expanded Courtyard Dig Pit to 100m deep and flush to the East & North outer walls!");
+            }
+        }
+
+        private static void UpdateWall(string wallName, Vector3 pos, Vector3 scale, ref bool modified)
+        {
+            GameObject wall = GameObject.Find(wallName);
+            if (wall != null)
+            {
+                wall.transform.localPosition = pos;
+                wall.transform.localScale = scale;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(wall.transform);
+                modified = true;
             }
         }
         private const string MaterialsFolder = "Assets/Material/Museum";
@@ -174,11 +213,14 @@ namespace Archeology.Museum.Editor
 
             // Auto-wire existing gameplay prefabs
             if (config.displayPedestalPrefab == null)
-                config.displayPedestalPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Pedestal.prefab");
+                config.displayPedestalPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Excavation/Pedestal.prefab")
+                    ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Pedestal.prefab");
             if (config.cleaningStationPrefab == null)
-                config.cleaningStationPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/CleaningStation.prefab");
+                config.cleaningStationPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Excavation/CleaningStation.prefab")
+                    ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/CleaningStation.prefab");
             if (config.diggableDirtPatchPrefab == null)
-                config.diggableDirtPatchPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/DiggableDirtPatch.prefab");
+                config.diggableDirtPatchPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Excavation/DiggableDirtPatch.prefab")
+                    ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/DiggableDirtPatch.prefab");
 
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
@@ -454,17 +496,14 @@ namespace Archeology.Museum.Editor
             CreateBox("CourtyardFloor_WestMarket", yard, new Vector3(-10.75f, 0.08f, yardCenterZ), new Vector3(16.5f, 0.24f, yardDepth), cfg.courtyardSand, cfg.walkableGroundLayer, true);
             // Front staging plaza where the 2 front-most dig squares were removed (X = -2.5..19, Z = 24..35)
             CreateBox("CourtyardFloor_FrontPlaza", yard, new Vector3(8.25f, 0.08f, 29.5f), new Vector3(21.5f, 0.24f, 11.0f), cfg.courtyardSand, cfg.walkableGroundLayer, true);
-            // Narrow East & North walkways framing the Dig Pit
-            CreateBox("CourtyardFloor_EastEdge", yard, new Vector3(17.75f, 0.08f, 49.5f), new Vector3(2.5f, 0.24f, 29.0f), cfg.courtyardSand, cfg.walkableGroundLayer, true);
-            CreateBox("CourtyardFloor_NorthEdge", yard, new Vector3(8.25f, 0.08f, 66.0f), new Vector3(21.5f, 0.24f, 4.0f), cfg.courtyardSand, cfg.walkableGroundLayer, true);
-            // Deep bedrock floor beneath the 32m-deep dig pit (at Y = -32.0m) so players can never fall out of the world
-            CreateBox("DigPit_BedrockFloor", yard, new Vector3(7.0f, -32.0f, 49.5f), new Vector3(21.0f, 0.4f, 31.0f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
+            // Deep bedrock floor beneath the 100m-deep expanded dig pit (at Y = -100.0m, flush to East & North outer walls!)
+            CreateBox("DigPit_BedrockFloor", yard, new Vector3(8.25f, -100.0f, 51.225f), new Vector3(23.5f, 0.4f, 34.5f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
 
-            // 4 Solid underground stone retaining walls lining the 32m-deep dig pit perimeter (zero void gaps when tunneling!)
-            CreateBox("DigPitWall_West", yard, new Vector3(-2.75f, -15.8f, 49.5f), new Vector3(0.5f, 32.2f, 29.5f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
-            CreateBox("DigPitWall_East", yard, new Vector3(16.75f, -15.8f, 49.5f), new Vector3(0.5f, 32.2f, 29.5f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
-            CreateBox("DigPitWall_South", yard, new Vector3(7.0f, -15.8f, 34.75f), new Vector3(20.0f, 32.2f, 0.5f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
-            CreateBox("DigPitWall_North", yard, new Vector3(7.0f, -15.8f, 64.25f), new Vector3(20.0f, 32.2f, 0.5f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
+            // 4 Solid underground stone retaining walls lining the 100m-deep expanded dig pit perimeter
+            CreateBox("DigPitWall_West", yard, new Vector3(-2.75f, -49.8f, 51.225f), new Vector3(0.5f, 100.4f, 33.0f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
+            CreateBox("DigPitWall_East", yard, new Vector3(19.25f, -49.8f, 51.225f), new Vector3(0.5f, 100.4f, 33.0f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
+            CreateBox("DigPitWall_South", yard, new Vector3(8.25f, -49.8f, 34.75f), new Vector3(22.5f, 100.4f, 0.5f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
+            CreateBox("DigPitWall_North", yard, new Vector3(8.25f, -49.8f, 67.70f), new Vector3(22.5f, 100.4f, 0.5f), cfg.limestoneTrim, cfg.walkableGroundLayer, true);
 
             // Field Cleaning Station placed right on the Courtyard Staging Plaza beside the Dig Pit entrance
             PlaceGameplayPrefab(yard, cfg.cleaningStationPrefab, "CleaningStation_Courtyard", new Vector3(13.5f, 0.24f, 29.5f), Quaternion.Euler(0f, 180f, 0f));
@@ -564,25 +603,23 @@ namespace Archeology.Museum.Editor
                 }
             }
 
-            // Right Connected Flush Dig Pit (19m x 29m, top surface flush at Y = 0.20m, digs downward!)
+            // Right Connected Flush Dig Pit (21.5m x 100m x 32.45m, flush to East & North outer walls!)
             Transform digArea = CreateGroup("ConnectedDigPit", yard);
-            const float digCenterX = 7.0f;
-            const float digCenterZ = 49.5f;
-            const float digW = 19.0f;
-            const float digD = 29.0f;
+            const float digCenterX = 8.25f;
+            const float digCenterZ = 51.225f;
+            const float digW = 21.5f;
+            const float digD = 32.45f;
 
-            // Low timber excavation curb & corner stakes
-            CreateBox("Curb_South", digArea, new Vector3(digCenterX, 0.30f, digCenterZ - digD * 0.5f - 0.2f), new Vector3(digW + 0.6f, 0.24f, 0.35f), cfg.woodTimber, cfg.walkableGroundLayer, true);
-            CreateBox("Curb_North", digArea, new Vector3(digCenterX, 0.30f, digCenterZ + digD * 0.5f + 0.2f), new Vector3(digW + 0.6f, 0.24f, 0.35f), cfg.woodTimber, cfg.walkableGroundLayer, true);
-            CreateBox("Curb_West", digArea, new Vector3(digCenterX - digW * 0.5f - 0.2f, 0.30f, digCenterZ), new Vector3(0.35f, 0.24f, digD + 0.6f), cfg.woodTimber, cfg.walkableGroundLayer, true);
-            CreateBox("Curb_East", digArea, new Vector3(digCenterX + digW * 0.5f + 0.2f, 0.30f, digCenterZ), new Vector3(0.35f, 0.24f, digD + 0.6f), cfg.woodTimber, cfg.walkableGroundLayer, true);
+            // Low timber excavation curb on South & West walkways (East & North flush to outer walls)
+            CreateBox("Curb_South", digArea, new Vector3(digCenterX, 0.30f, 34.80f), new Vector3(digW + 0.6f, 0.24f, 0.35f), cfg.woodTimber, cfg.walkableGroundLayer, true);
+            CreateBox("Curb_West", digArea, new Vector3(-2.70f, 0.30f, digCenterZ), new Vector3(0.35f, 0.24f, digD + 0.6f), cfg.woodTimber, cfg.walkableGroundLayer, true);
 
-            // Spawn the connected 19m x 32m x 29m DiggableDirtPatch flush with floor Y = +0.20m (extends down to Y = -31.80m!)
+            // Spawn the connected 21.5m x 100m x 32.45m DiggableDirtPatch flush with floor Y = +0.20m (extends down to Y = -99.80m!)
             if (cfg.diggableDirtPatchPrefab != null)
             {
                 GameObject dirtObj = (GameObject)PrefabUtility.InstantiatePrefab(cfg.diggableDirtPatchPrefab, digArea);
                 dirtObj.name = "CourtyardDigSite_Main";
-                const float digDepth = 32.0f;
+                const float digDepth = 100.0f;
                 dirtObj.transform.localPosition = new Vector3(digCenterX, 0.20f - digDepth, digCenterZ);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(dirtObj.transform);
 
@@ -590,11 +627,10 @@ namespace Archeology.Museum.Editor
                 if (dirtComp != null)
                 {
                     SerializedObject so = new SerializedObject(dirtComp);
-                    // Slight +0.4m oversize tucks the Marching Tetrahedra isosurface cleanly flush into all 4 retaining walls
                     if (so.FindProperty("width") != null) so.FindProperty("width").floatValue = digW + 0.4f;
                     if (so.FindProperty("length") != null) so.FindProperty("length").floatValue = digD + 0.4f;
                     if (so.FindProperty("height") != null) so.FindProperty("height").floatValue = digDepth;
-                    if (so.FindProperty("voxelSize") != null) so.FindProperty("voxelSize").floatValue = 0.50f;
+                    if (so.FindProperty("voxelSize") != null) so.FindProperty("voxelSize").floatValue = 0.80f;
                     if (so.FindProperty("chunksPerAxis") != null) so.FindProperty("chunksPerAxis").intValue = 4;
                     so.ApplyModifiedPropertiesWithoutUndo();
                     PrefabUtility.RecordPrefabInstancePropertyModifications(dirtComp);

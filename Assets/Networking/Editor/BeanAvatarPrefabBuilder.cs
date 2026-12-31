@@ -15,9 +15,9 @@ namespace Archeology.Networking.Editor
     [InitializeOnLoad]
     public static class BeanAvatarPrefabBuilder
     {
-        private const string NetworkPlayerPrefabPath = "Assets/Prefabs/NetworkPlayer.prefab";
-        private const string LocalPlayerPrefabPath = "Assets/Prefabs/Player.prefab";
-        private const string ShovelPrefabPath = "Assets/Prefabs/Shovel.prefab";
+        private const string NetworkPlayerPrefabPath = "Assets/Prefabs/Characters/NetworkPlayer.prefab";
+        private const string LocalPlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";
+        private const string ShovelPrefabPath = "Assets/Prefabs/Tools/Shovel.prefab";
         private const string MaterialsFolder = "Assets/Prefabs/Materials";
         private const string BuildVersionKey = "Archeology_BeanPrefabVersion_v3";
 

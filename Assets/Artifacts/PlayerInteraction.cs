@@ -29,6 +29,7 @@ namespace Archeology.Artifacts
         private CollectibleArtifact lookedAtArtifact;
         private CleaningStation lookedAtStation;
         private DisplayPedestal lookedAtPedestal;
+        private DinosaurExhibit lookedAtDinoExhibit;
         private ShopStall lookedAtShop;
         private WardrobeInteractable lookedAtWardrobe;
         private CleaningStation activeCleaningStation;
@@ -64,6 +65,7 @@ namespace Archeology.Artifacts
             lookedAtArtifact = null;
             lookedAtStation = null;
             lookedAtPedestal = null;
+            lookedAtDinoExhibit = null;
             lookedAtShop = null;
             lookedAtWardrobe = null;
             CurrentPrompt = string.Empty;
@@ -100,6 +102,14 @@ namespace Archeology.Artifacts
                 return;
 
             Collider hitCollider = raycastBuffer[closestIdx].collider;
+
+            DinosaurExhibit dinoExhibit = hitCollider.GetComponentInParent<DinosaurExhibit>();
+            if (dinoExhibit != null)
+            {
+                lookedAtDinoExhibit = dinoExhibit;
+                CurrentPrompt = dinoExhibit.GetPromptText(inventory);
+                return;
+            }
 
             WardrobeInteractable wardrobe = hitCollider.GetComponentInParent<WardrobeInteractable>();
             if (wardrobe != null)
@@ -160,6 +170,13 @@ namespace Archeology.Artifacts
                 CleaningStation.LastExitedCleaningFrame == Time.frameCount)
                 return;
 
+            if (lookedAtDinoExhibit != null)
+            {
+                lookedAtDinoExhibit.TryAssembleAllMatchingBones(inventory);
+                CurrentPrompt = lookedAtDinoExhibit.GetPromptText(inventory);
+                return;
+            }
+
             if (lookedAtWardrobe != null)
             {
                 lookedAtWardrobe.OpenWardrobe();
@@ -216,7 +233,7 @@ namespace Archeology.Artifacts
                         List<InventoryItem> cleanList = new List<InventoryItem>();
                         for (int i = 0; i < inventory.Items.Count; i++)
                         {
-                            if (inventory.Items[i].IsClean)
+                            if (inventory.Items[i].IsClean && !inventory.Items[i].IsDinosaurBone)
                                 cleanList.Add(inventory.Items[i]);
                         }
 

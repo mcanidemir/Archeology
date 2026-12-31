@@ -398,6 +398,16 @@ namespace Archeology.Saving
 
             EconomyManager econ = EconomyManager.EnsureExists();
             econ.ExportSaveState(out data.gold, out data.upgradeKeys, out data.upgradeLevels);
+
+            DinosaurExhibit trex = DinosaurExhibit.FindBySpecies(DinosaurSpecies.TRex);
+            DinosaurExhibit trike = DinosaurExhibit.FindBySpecies(DinosaurSpecies.Triceratops);
+            DinosaurExhibit raptor = DinosaurExhibit.FindBySpecies(DinosaurSpecies.Velociraptor);
+            data.trexBonesAssembled = trex != null ? trex.NormalAssembledCount : 0;
+            data.trexRareBonesAssembled = trex != null ? trex.RareAssembledCount : 0;
+            data.triceratopsBonesAssembled = trike != null ? trike.NormalAssembledCount : 0;
+            data.triceratopsRareBonesAssembled = trike != null ? trike.RareAssembledCount : 0;
+            data.velociraptorBonesAssembled = raptor != null ? raptor.NormalAssembledCount : 0;
+            data.velociraptorRareBonesAssembled = raptor != null ? raptor.RareAssembledCount : 0;
             return data;
         }
 
@@ -469,7 +479,9 @@ namespace Archeology.Saving
                 {
                     InventoryItemSaveData itemData = data.inventoryItems[i];
                     ArtifactRarity restoredRarity = CollectibleArtifact.ParseRarityFromName(itemData.displayName);
-                    InventoryItem restored = new InventoryItem(itemData.displayName, null, itemData.dirtMask, null, null, itemData.hasPaidShowcaseBonus, restoredRarity);
+                    DinosaurSpecies restoredDino = CollectibleArtifact.ParseDinosaurSpeciesFromName(itemData.displayName);
+                    bool restoredRare = CollectibleArtifact.ParseIsRareDinoBoneFromName(itemData.displayName);
+                    InventoryItem restored = new InventoryItem(itemData.displayName, null, itemData.dirtMask, null, null, itemData.hasPaidShowcaseBonus, restoredRarity, restoredDino, restoredRare);
                     inventory.TryAddItem(restored);
                 }
             }
@@ -505,9 +517,12 @@ namespace Archeology.Saving
                 }
             }
 
-            // 6. Restore gold & purchased upgrades
+            // 6. Restore gold, purchased upgrades & dinosaur skeleton exhibit progress
             EconomyManager econ = EconomyManager.EnsureExists();
             econ.ImportSaveState(data.gold, data.upgradeKeys, data.upgradeLevels);
+            DinosaurExhibit.FindBySpecies(DinosaurSpecies.TRex)?.ApplyNetworkAssembledCounts(data.trexBonesAssembled, data.trexRareBonesAssembled);
+            DinosaurExhibit.FindBySpecies(DinosaurSpecies.Triceratops)?.ApplyNetworkAssembledCounts(data.triceratopsBonesAssembled, data.triceratopsRareBonesAssembled);
+            DinosaurExhibit.FindBySpecies(DinosaurSpecies.Velociraptor)?.ApplyNetworkAssembledCounts(data.velociraptorBonesAssembled, data.velociraptorRareBonesAssembled);
 
             // 7. Restore player pose
             if (data.hasSavedPlayerPose)

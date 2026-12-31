@@ -560,9 +560,13 @@ namespace Archeology.Artifacts
 
             Transform parent = itemAnchor != null ? itemAnchor : transform;
 
-            GameObject prefabToUse = item.SourcePrefab != null
-                ? item.SourcePrefab
-                : Resources.Load<GameObject>($"Artifacts/Artifact_{item.Rarity}");
+            GameObject prefabToUse = item.SourcePrefab;
+            if (prefabToUse == null)
+            {
+                prefabToUse = item.IsDinosaurBone
+                    ? Archeology.Prefabs.PrefabRegistry.GetDinoBone(item.DinoSpecies, item.IsRareDinoBone)
+                    : Archeology.Prefabs.PrefabRegistry.GetArtifact(item.Rarity);
+            }
             GameObject instance;
             if (prefabToUse != null)
             {
@@ -599,9 +603,12 @@ namespace Archeology.Artifacts
                 currentArtifact = instance.AddComponent<CollectibleArtifact>();
             }
 
-            // Apply exact rarity material & name (never lost after pickup) and freeze Rigidbody on station
+            // Apply exact rarity/bone appearance (never lost after pickup) and freeze Rigidbody on station
             currentArtifact.SetOnCleaningStation(true);
-            currentArtifact.ConfigureRarity(item.Rarity, item.DisplayName, enablePhysics: false);
+            if (item.IsDinosaurBone)
+                currentArtifact.ConfigureDinosaurBone(item.DinoSpecies, item.DisplayName, enablePhysics: false, isRare: item.IsRareDinoBone);
+            else
+                currentArtifact.ConfigureRarity(item.Rarity, item.DisplayName, enablePhysics: false);
 
             // Guarantee dirt clumps use the proper dirt material (never missing/default white)
             Material resolvedDirtMat = item.DirtMaterial != null ? item.DirtMaterial : ResolveDirtChipMaterial();
@@ -636,7 +643,11 @@ namespace Archeology.Artifacts
             cubePopTimer = 0f;
 
             ArtifactRarity netRarity = CollectibleArtifact.ParseRarityFromName(displayName);
-            GameObject netPrefab = Resources.Load<GameObject>($"Artifacts/Artifact_{netRarity}") ?? defaultArtifactPrefab;
+            DinosaurSpecies netDino = CollectibleArtifact.ParseDinosaurSpeciesFromName(displayName);
+            bool netRare = CollectibleArtifact.ParseIsRareDinoBoneFromName(displayName);
+            GameObject netPrefab = (netDino != DinosaurSpecies.None
+                ? Archeology.Prefabs.PrefabRegistry.GetDinoBone(netDino, netRare)
+                : Archeology.Prefabs.PrefabRegistry.GetArtifact(netRarity)) ?? defaultArtifactPrefab;
             Transform parent = itemAnchor != null ? itemAnchor : transform;
             GameObject instance = netPrefab != null
                 ? Instantiate(netPrefab, parent)

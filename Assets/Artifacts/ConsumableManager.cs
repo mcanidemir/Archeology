@@ -106,9 +106,9 @@ namespace Archeology.Artifacts
 
         private void LoadPrefabsIfNeeded()
         {
-            if (tntPrefab == null) tntPrefab = Resources.Load<GameObject>("Consumables/TNT");
-            if (caveFlarePrefab == null) caveFlarePrefab = Resources.Load<GameObject>("Consumables/CaveFlare");
-            if (espressoPrefab == null) espressoPrefab = Resources.Load<GameObject>("Consumables/Espresso");
+            if (tntPrefab == null) tntPrefab = Archeology.Prefabs.PrefabRegistry.GetConsumable(ConsumableType.TNT);
+            if (caveFlarePrefab == null) caveFlarePrefab = Archeology.Prefabs.PrefabRegistry.GetConsumable(ConsumableType.CaveFlare);
+            if (espressoPrefab == null) espressoPrefab = Archeology.Prefabs.PrefabRegistry.GetConsumable(ConsumableType.Espresso);
         }
 
         public void AddConsumable(ConsumableType type, int amount = 1)

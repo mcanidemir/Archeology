@@ -3,9 +3,17 @@ using UnityEngine;
 
 namespace Archeology.Artifacts
 {
+    public enum DinosaurSpecies
+    {
+        None = 0,
+        TRex = 1,
+        Triceratops = 2,
+        Velociraptor = 3
+    }
+
     /// <summary>
-    /// Represents a collected artifact stored in the player's inventory,
-    /// preserving its source prefab and per-clump dirt state across collection and cleaning.
+    /// Represents a collected artifact or dinosaur bone stored in the player's inventory,
+    /// preserving its source prefab, rarity, dinosaur species, and per-clump dirt state.
     /// </summary>
     [Serializable]
     public class InventoryItem
@@ -13,6 +21,9 @@ namespace Archeology.Artifacts
         public string Id { get; }
         public string DisplayName { get; }
         public ArtifactRarity Rarity { get; }
+        public DinosaurSpecies DinoSpecies { get; }
+        public bool IsRareDinoBone { get; }
+        public bool IsDinosaurBone => DinoSpecies != DinosaurSpecies.None;
         public GameObject SourcePrefab { get; }
         public Material ArtifactMaterial { get; }
         public Material DirtMaterial { get; }
@@ -47,11 +58,15 @@ namespace Archeology.Artifacts
             Material artifactMaterial = null,
             Material dirtMaterial = null,
             bool hasPaidShowcaseBonus = false,
-            ArtifactRarity rarity = ArtifactRarity.Common)
+            ArtifactRarity rarity = ArtifactRarity.Common,
+            DinosaurSpecies dinoSpecies = DinosaurSpecies.None,
+            bool isRareDinoBone = false)
         {
             Id = Guid.NewGuid().ToString("N");
             DisplayName = string.IsNullOrWhiteSpace(displayName) ? "Artifact" : displayName;
             Rarity = rarity;
+            DinoSpecies = dinoSpecies;
+            IsRareDinoBone = isRareDinoBone && dinoSpecies != DinosaurSpecies.None;
             SourcePrefab = sourcePrefab;
             ArtifactMaterial = artifactMaterial;
             DirtMaterial = dirtMaterial;

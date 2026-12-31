@@ -19,6 +19,13 @@ namespace Archeology.Saving
         public List<string> upgradeKeys = new List<string>();
         public List<int> upgradeLevels = new List<int>();
 
+        public int trexBonesAssembled;
+        public int trexRareBonesAssembled;
+        public int triceratopsBonesAssembled;
+        public int triceratopsRareBonesAssembled;
+        public int velociraptorBonesAssembled;
+        public int velociraptorRareBonesAssembled;
+
         public Vector3 playerPosition;
         public float playerYaw;
         public float playerPitch;

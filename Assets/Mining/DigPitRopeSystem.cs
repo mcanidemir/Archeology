@@ -19,8 +19,8 @@ namespace Archeology.Mining
     public class DigPitRopeSystem : MonoBehaviour
     {
         [Header("Rope Climbing")]
-        [SerializeField, Min(1f)] private float climbSpeed = 7.5f;
-        [SerializeField, Min(0.5f)] private float rimPullSpeed = 5.5f;
+        [SerializeField, Min(1f)] private float climbSpeed = 13.5f;
+        [SerializeField, Min(0.5f)] private float rimPullSpeed = 6.5f;
         [SerializeField, Min(0.1f)] private float ropeWidth = 0.055f;
 
         private PlayerMovement playerMovement;

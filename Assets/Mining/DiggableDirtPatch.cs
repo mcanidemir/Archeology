@@ -399,8 +399,14 @@ namespace Archeology.Mining
             if (rootMeshFilter == null || rootMeshCollider == null)
                 return;
 
+            // Auto-adapt voxelSize so tall/wide pits (e.g., 100m deep) ALWAYS fill 100% of height
+            // flush to the surface instead of truncating below the rim.
+            float requiredVoxel = Mathf.Max(width / 90f, Mathf.Max(height / 138f, length / 90f));
+            if (voxelSize < requiredVoxel)
+                voxelSize = requiredVoxel;
+
             gridX = Mathf.Clamp(Mathf.CeilToInt(width / voxelSize) + 3, 6, 96);
-            gridY = Mathf.Clamp(Mathf.CeilToInt(height / voxelSize) + 3, 6, 128);
+            gridY = Mathf.Clamp(Mathf.CeilToInt(height / voxelSize) + 3, 6, 144);
             gridZ = Mathf.Clamp(Mathf.CeilToInt(length / voxelSize) + 3, 6, 96);
 
             density = new float[gridX, gridY, gridZ];

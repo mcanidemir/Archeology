@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61883a5756c18ab4283ab2b2b3cce923, type: 3}
+  m_Name: PrefabRegistry
+  m_EditorClassIdentifier: Assembly-CSharp::Archeology.Prefabs.PrefabRegistry
+  tntPrefab: {fileID: 4009309832575686954, guid: 7c7f9558b1be4d04393f45d0d164c307, type: 3}
+  caveFlarePrefab: {fileID: 5896829209300152615, guid: 208a018a0731fa14290c16ae3176b7c2, type: 3}
+  espressoPrefab: {fileID: 6757888785079818834, guid: c9ed6ad4b33865849b8126232b55d3b2, type: 3}
+  artifactCommon: {fileID: 4494305290320875489, guid: a4367b86548b0964d8c5f6a792588f7f, type: 3}
+  artifactUncommon: {fileID: 7727869063745755104, guid: 1c50603d68bc96a429fe1626d28822ba, type: 3}
+  artifactRare: {fileID: 6053285733600953065, guid: 44f43abd5cb138e4e8224754ba2e0cad, type: 3}
+  artifactEpic: {fileID: 2499585444000085348, guid: 55d591c7146758e4eaa6083d24345f22, type: 3}
+  artifactLegendary: {fileID: 2158569899249645638, guid: 6ec8587ce73a005499d3d52d63504f96, type: 3}
+  boneTRex: {fileID: 3698230490776633507, guid: 7d50dfc60bdb52e439d037d4c81bf64b, type: 3}
+  boneTriceratops: {fileID: 4355989876252055532, guid: f692989c52664514a90eff7aed848683, type: 3}
+  boneVelociraptor: {fileID: 5369943057469829213, guid: aa16767436128874e9493e35531b97bf, type: 3}
+  rareBoneTRex: {fileID: 8189434020287476623, guid: fe13ef2817f2cdd45a0b17a4ae34fd2d, type: 3}
+  rareBoneTriceratops: {fileID: 6284931175072238842, guid: 2b95f4523397ab84bba3d5d0f235ca81, type: 3}
+  rareBoneVelociraptor: {fileID: 6582786952475056942, guid: 8ce47bc03b6efa54dbf9fde1dbd7bffc, type: 3}
+  museumLectern: {fileID: 4171183206692247519, guid: b2352b08196dd354aaca197d79818d24, type: 3}

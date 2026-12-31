@@ -24,6 +24,8 @@ namespace Archeology.Artifacts
         [Header("Artifact Info")]
         [SerializeField] private string displayName = "Relic Cube";
         [SerializeField] private ArtifactRarity rarity = ArtifactRarity.Common;
+        [SerializeField] private DinosaurSpecies dinoSpecies = DinosaurSpecies.None;
+        [SerializeField] private bool isRareDinoBone = false;
         [SerializeField] private GameObject sourcePrefab;
         [Tooltip("When true (default on Artifact_<Rarity>.prefab), keeps your custom prefab mesh & materials intact.")]
         [SerializeField] private bool preservePrefabMeshAndMaterial = false;
@@ -41,7 +43,12 @@ namespace Archeology.Artifacts
 
         public string DisplayName => displayName;
         public ArtifactRarity Rarity => rarity;
-        public Color RarityColor => GetRarityColor(rarity);
+        public DinosaurSpecies DinoSpecies => dinoSpecies;
+        public bool IsRareDinoBone => isRareDinoBone && dinoSpecies != DinosaurSpecies.None;
+        public bool IsDinosaurBone => dinoSpecies != DinosaurSpecies.None;
+        public Color RarityColor => IsDinosaurBone
+            ? (isRareDinoBone ? new Color(1.0f, 0.42f, 0.86f, 1f) : GetDinosaurColor(dinoSpecies))
+            : GetRarityColor(rarity);
         public float ValueMultiplier => GetRarityValueMultiplier(rarity);
         public GameObject SourcePrefab => sourcePrefab;
         public Material DirtMaterial => dirtMaterial;
@@ -110,6 +117,94 @@ namespace Archeology.Artifacts
             int tier = Mathf.Clamp((int)r, 0, RarityNames.Length - 1);
             string[] pool = RarityNames[tier];
             return pool[Mathf.Abs(variantIndex) % pool.Length];
+        }
+
+        private static readonly string[][] DinoBoneNames =
+        {
+            new[] { "Bone Fragment" },
+            new[] { "T-Rex Skull Fragment", "T-Rex Jawbone", "T-Rex Rib", "T-Rex Femur", "T-Rex Vertebra", "T-Rex Claw", "T-Rex Pelvis Shard", "T-Rex Tail Bone" },
+            new[] { "Triceratops Horn", "Triceratops Frill Plate", "Triceratops Rib", "Triceratops Leg Bone", "Triceratops Vertebra", "Triceratops Jaw" },
+            new[] { "Velociraptor Sickle Claw", "Velociraptor Skull", "Velociraptor Tail Rod", "Velociraptor Rib", "Velociraptor Femur", "Velociraptor Spine" }
+        };
+
+        public static Color GetDinosaurColor(DinosaurSpecies species)
+        {
+            switch (species)
+            {
+                case DinosaurSpecies.TRex:         return new Color(1.00f, 0.84f, 0.30f, 1f); // Sovereign Fossil Gold
+                case DinosaurSpecies.Triceratops:  return new Color(0.94f, 0.72f, 0.48f, 1f); // Warm Sandstone Ivory
+                case DinosaurSpecies.Velociraptor: return new Color(0.45f, 0.92f, 0.86f, 1f); // Fossil Teal-Ivory
+                default:                           return Color.white;
+            }
+        }
+
+        public static string PickBoneNameForSpecies(DinosaurSpecies species, int variantIndex)
+        {
+            int idx = Mathf.Clamp((int)species, 0, DinoBoneNames.Length - 1);
+            string[] pool = DinoBoneNames[idx];
+            return pool[Mathf.Abs(variantIndex) % pool.Length];
+        }
+
+        public static DinosaurSpecies ParseDinosaurSpeciesFromName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return DinosaurSpecies.None;
+
+            if (name.IndexOf("T-Rex", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("TRex", StringComparison.OrdinalIgnoreCase) >= 0)
+                return DinosaurSpecies.TRex;
+            if (name.IndexOf("Triceratops", StringComparison.OrdinalIgnoreCase) >= 0)
+                return DinosaurSpecies.Triceratops;
+            if (name.IndexOf("Velociraptor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Raptor", StringComparison.OrdinalIgnoreCase) >= 0)
+                return DinosaurSpecies.Velociraptor;
+            return DinosaurSpecies.None;
+        }
+
+        private static readonly string[][] RareDinoBoneNames =
+        {
+            new[] { "Rare Fossil Core" },
+            new[] { "Rare Apex T-Rex Skull Core", "Rare Sovereign T-Rex Crown", "Rare T-Rex Golden Fang" },
+            new[] { "Rare Royal Triceratops Tri-Crown", "Rare Triceratops Golden Horn", "Rare Triceratops Crest Core" },
+            new[] { "Rare Alpha Velociraptor Skull", "Rare Velociraptor Golden Talon", "Rare Raptor Apex Crest" }
+        };
+
+        public static string PickRareBoneNameForSpecies(DinosaurSpecies species, int variantIndex)
+        {
+            int idx = Mathf.Clamp((int)species, 0, RareDinoBoneNames.Length - 1);
+            string[] pool = RareDinoBoneNames[idx];
+            return pool[Mathf.Abs(variantIndex) % pool.Length];
+        }
+
+        public static bool ParseIsRareDinoBoneFromName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+
+            return ParseDinosaurSpeciesFromName(name) != DinosaurSpecies.None &&
+                   (name.IndexOf("Rare", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("Apex", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("Royal", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("Alpha", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        public void ConfigureDinosaurBone(DinosaurSpecies species, string customName = null, Mining.DiggableDirtPatch parentPatch = null, bool enablePhysics = true, bool isRare = false)
+        {
+            dinoSpecies = species;
+            isRareDinoBone = isRare && species != DinosaurSpecies.None;
+            rarity = isRareDinoBone
+                ? ArtifactRarity.Legendary
+                : (species == DinosaurSpecies.TRex ? ArtifactRarity.Legendary
+                    : (species == DinosaurSpecies.Triceratops ? ArtifactRarity.Epic : ArtifactRarity.Rare));
+            if (!string.IsNullOrEmpty(customName))
+                displayName = customName;
+            if (parentPatch != null)
+                hostDirtPatch = parentPatch;
+
+            EnsureDirtPartsInitialized();
+            RepositionDirtPartsForShape();
+            if (enablePhysics)
+                SetupBuriedRigidbody();
         }
 
         public static ArtifactRarity ParseRarityFromName(string name)
@@ -373,7 +468,7 @@ namespace Archeology.Artifacts
             Material mainMat = mainRenderer != null ? mainRenderer.sharedMaterial : null;
             // Only store sourcePrefab if it is an actual prefab asset (not a scene object about to be destroyed)
             GameObject validPrefab = (sourcePrefab != null && !sourcePrefab.scene.IsValid()) ? sourcePrefab : null;
-            return new InventoryItem(displayName, validPrefab, CaptureDirtMask(), mainMat, dirtMaterial, false, rarity);
+            return new InventoryItem(displayName, validPrefab, CaptureDirtMask(), mainMat, dirtMaterial, false, rarity, dinoSpecies, isRareDinoBone);
         }
 
         public bool[] CaptureDirtMask()

@@ -4,6 +4,7 @@ using Archeology.Artifacts;
 using Archeology.Mining;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Archeology.Prefabs.Editor
 {
@@ -15,10 +16,12 @@ namespace Archeology.Prefabs.Editor
     [InitializeOnLoad]
     public static class ExpeditionPrefabGenerator
     {
-        private const string ConsumablesFolder = "Assets/Resources/Consumables";
-        private const string ArtifactsFolder = "Assets/Resources/Artifacts";
+        private const string ConsumablesFolder = "Assets/Prefabs/Consumables";
+        private const string ArtifactsFolder = "Assets/Prefabs/Artifacts";
+        private const string FossilsFolder = "Assets/Prefabs/Fossils";
+        private const string MuseumFolder = "Assets/Prefabs/Museum";
         private const string MaterialsFolder = "Assets/Prefabs/Materials";
-        private const string VersionKey = "Archeology_ExpeditionPrefabs_v2";
+        private const string VersionKey = "Archeology_ExpeditionPrefabs_v7";
 
         static ExpeditionPrefabGenerator()
         {
@@ -34,7 +37,9 @@ namespace Archeology.Prefabs.Editor
                            !File.Exists($"{ConsumablesFolder}/TNT.prefab") ||
                            !File.Exists($"{ConsumablesFolder}/CaveFlare.prefab") ||
                            !File.Exists($"{ConsumablesFolder}/Espresso.prefab") ||
-                           !File.Exists($"{ArtifactsFolder}/Artifact_Legendary.prefab");
+                           !File.Exists($"{ArtifactsFolder}/Artifact_Legendary.prefab") ||
+                           !File.Exists($"{FossilsFolder}/Bone_TRex.prefab") ||
+                           !File.Exists($"{MuseumFolder}/MuseumLectern.prefab");
 
             if (missing)
             {
@@ -43,12 +48,14 @@ namespace Archeology.Prefabs.Editor
             }
         }
 
-        [MenuItem("Tools/Archeology/Generate Consumable & Artifact Rarity Prefabs")]
+        [MenuItem("Tools/Archeology/Generate Consumable, Artifact & Dino Bone Prefabs")]
         public static void GenerateAllPrefabs()
         {
             EnsureFolder(MaterialsFolder);
             EnsureFolder(ConsumablesFolder);
             EnsureFolder(ArtifactsFolder);
+            EnsureFolder(FossilsFolder);
+            EnsureFolder(MuseumFolder);
 
             BuildTntPrefab();
             BuildCaveFlarePrefab();
@@ -60,9 +67,20 @@ namespace Archeology.Prefabs.Editor
             BuildArtifactRarityPrefab(ArtifactRarity.Epic, PrimitiveType.Sphere, new Vector3(0.46f, 0.46f, 0.46f), "Amethyst Crown", false);
             BuildArtifactRarityPrefab(ArtifactRarity.Legendary, PrimitiveType.Sphere, new Vector3(0.48f, 0.48f, 0.48f), "Golden Sun Artifact", true);
 
+            BuildDinosaurBonePrefab(DinosaurSpecies.TRex, "T-Rex Jawbone", new Vector3(0.46f, 0.46f, 0.46f), new Color(0.95f, 0.87f, 0.64f, 1f));
+            BuildDinosaurBonePrefab(DinosaurSpecies.Triceratops, "Triceratops Horn", new Vector3(0.44f, 0.44f, 0.44f), new Color(0.92f, 0.76f, 0.56f, 1f));
+            BuildDinosaurBonePrefab(DinosaurSpecies.Velociraptor, "Velociraptor Sickle Claw", new Vector3(0.40f, 0.40f, 0.40f), new Color(0.76f, 0.92f, 0.88f, 1f));
+
+            BuildRareDinosaurBonePrefab(DinosaurSpecies.TRex, "Rare Apex T-Rex Skull Core", new Vector3(0.50f, 0.50f, 0.50f), new Color(1.0f, 0.76f, 0.18f, 1f));
+            BuildRareDinosaurBonePrefab(DinosaurSpecies.Triceratops, "Rare Royal Triceratops Tri-Crown", new Vector3(0.48f, 0.48f, 0.48f), new Color(1.0f, 0.62f, 0.22f, 1f));
+            BuildRareDinosaurBonePrefab(DinosaurSpecies.Velociraptor, "Rare Alpha Velociraptor Skull", new Vector3(0.44f, 0.44f, 0.44f), new Color(0.95f, 0.42f, 0.82f, 1f));
+
+            BuildMuseumLecternPrefab();
+            PrefabOrganizerTool.SyncPrefabRegistryAsset();
+
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[Archeology] Generated editable prefabs in Assets/Resources/Consumables/ (TNT, CaveFlare, Espresso) and Assets/Resources/Artifacts/ (Common..Legendary)!");
+            Debug.Log("[Archeology] Generated editable prefabs under Assets/Prefabs/ (Consumables, Artifacts, Fossils, Museum) and synced PrefabRegistry!");
         }
 
         private static void BuildTntPrefab()
@@ -192,6 +210,203 @@ namespace Archeology.Prefabs.Editor
 
             PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
+        }
+
+        private static void BuildDinosaurBonePrefab(DinosaurSpecies species, string defaultName, Vector3 scale, Color boneColor)
+        {
+            string path = $"{FossilsFolder}/Bone_{species}.prefab";
+            Material mat = GetOrCreateMat($"Bone_{species}.mat", boneColor, 0.25f, 0.05f);
+            Material toothMat = GetOrCreateMat("Bone_ToothWhite.mat", new Color(0.98f, 0.97f, 0.92f, 1f), 0.70f, 0.05f);
+            Material dirtMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Material/BreakableDirt.mat");
+
+            GameObject root;
+            if (species == DinosaurSpecies.TRex)
+            {
+                // T-Rex: Thick curved fossilized Jawbone with 4 jagged ivory fangs!
+                root = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                root.name = "Bone_TRex";
+                root.transform.localScale = scale;
+                root.GetComponent<MeshRenderer>().sharedMaterial = mat;
+
+                // Replace root cube visual with jaw proportions via child parts, keeping root collider clean
+                root.GetComponent<MeshRenderer>().enabled = false;
+                CreateChildPart(PrimitiveType.Cube, "JawMain", root.transform, new Vector3(0f, -0.10f, 0f), new Vector3(0f, 0f, 6f), new Vector3(1.15f, 0.34f, 0.42f), mat);
+                CreateChildPart(PrimitiveType.Cube, "JawHinge", root.transform, new Vector3(-0.46f, 0.14f, 0f), new Vector3(0f, 0f, 28f), new Vector3(0.42f, 0.44f, 0.38f), mat);
+                CreateChildPart(PrimitiveType.Cylinder, "Fang_1", root.transform, new Vector3(-0.18f, 0.22f, 0.11f), new Vector3(0f, 0f, -8f), new Vector3(0.11f, 0.22f, 0.11f), toothMat);
+                CreateChildPart(PrimitiveType.Cylinder, "Fang_2", root.transform, new Vector3(0.06f, 0.25f, -0.10f), new Vector3(0f, 0f, -5f), new Vector3(0.12f, 0.26f, 0.12f), toothMat);
+                CreateChildPart(PrimitiveType.Cylinder, "Fang_3", root.transform, new Vector3(0.28f, 0.22f, 0.10f), new Vector3(0f, 0f, -10f), new Vector3(0.11f, 0.22f, 0.11f), toothMat);
+                CreateChildPart(PrimitiveType.Cylinder, "Fang_4", root.transform, new Vector3(0.48f, 0.18f, -0.06f), new Vector3(0f, 0f, -14f), new Vector3(0.09f, 0.18f, 0.09f), toothMat);
+            }
+            else if (species == DinosaurSpecies.Triceratops)
+            {
+                // Triceratops: Sweeping curved Brow Horn mounted on a scalloped bony frill crest!
+                root = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                root.name = "Bone_Triceratops";
+                root.transform.localScale = scale;
+                root.GetComponent<MeshRenderer>().enabled = false;
+
+                CreateChildPart(PrimitiveType.Cylinder, "FrillShieldBase", root.transform, new Vector3(0f, -0.26f, -0.12f), new Vector3(32f, 0f, 0f), new Vector3(0.92f, 0.14f, 0.72f), mat);
+                CreateChildPart(PrimitiveType.Cylinder, "HornBase", root.transform, new Vector3(0f, 0.04f, 0.08f), new Vector3(28f, 0f, 0f), new Vector3(0.32f, 0.34f, 0.32f), mat);
+                CreateChildPart(PrimitiveType.Cylinder, "HornMid", root.transform, new Vector3(0f, 0.32f, 0.26f), new Vector3(44f, 0f, 0f), new Vector3(0.22f, 0.32f, 0.22f), mat);
+                CreateChildPart(PrimitiveType.Cylinder, "HornTip", root.transform, new Vector3(0f, 0.54f, 0.48f), new Vector3(58f, 0f, 0f), new Vector3(0.11f, 0.24f, 0.11f), toothMat);
+            }
+            else
+            {
+                // Velociraptor: Iconic razor-curved Sickle Claw & slender toe knuckle!
+                root = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                root.name = "Bone_Velociraptor";
+                root.transform.localScale = scale;
+                root.GetComponent<MeshRenderer>().enabled = false;
+
+                CreateChildPart(PrimitiveType.Sphere, "ToeKnuckle", root.transform, new Vector3(0f, -0.20f, -0.26f), Vector3.zero, new Vector3(0.36f, 0.34f, 0.42f), mat);
+                CreateChildPart(PrimitiveType.Cube, "ClawBase", root.transform, new Vector3(0f, 0.05f, -0.05f), new Vector3(-32f, 0f, 0f), new Vector3(0.14f, 0.42f, 0.32f), mat);
+                CreateChildPart(PrimitiveType.Cube, "ClawCurve", root.transform, new Vector3(0f, 0.28f, 0.22f), new Vector3(-68f, 0f, 0f), new Vector3(0.11f, 0.42f, 0.22f), toothMat);
+                CreateChildPart(PrimitiveType.Cube, "ClawTip", root.transform, new Vector3(0f, 0.18f, 0.48f), new Vector3(-118f, 0f, 0f), new Vector3(0.08f, 0.34f, 0.14f), toothMat);
+            }
+
+            root.layer = 6;
+
+            CollectibleArtifact art = root.AddComponent<CollectibleArtifact>();
+            SerializedObject so = new SerializedObject(art);
+            so.FindProperty("displayName").stringValue = defaultName;
+            so.FindProperty("dinoSpecies").enumValueIndex = (int)species;
+            so.FindProperty("rarity").enumValueIndex = (int)(species == DinosaurSpecies.TRex ? ArtifactRarity.Legendary : (species == DinosaurSpecies.Triceratops ? ArtifactRarity.Epic : ArtifactRarity.Rare));
+            so.FindProperty("preservePrefabMeshAndMaterial").boolValue = true;
+            if (dirtMat != null)
+                so.FindProperty("dirtMaterial").objectReferenceValue = dirtMat;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+        }
+
+        private static void BuildRareDinosaurBonePrefab(DinosaurSpecies species, string defaultName, Vector3 scale, Color accentColor)
+        {
+            string path = $"{FossilsFolder}/RareBone_{species}.prefab";
+            Material goldMat = GetOrCreateMat($"RareBone_{species}.mat", accentColor, 0.82f, 0.85f);
+            Material gemMat = GetOrCreateMat("RareBone_GemCore.mat", new Color(0.98f, 0.30f, 0.68f, 1f), 0.92f, 0.25f);
+            Material dirtMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Material/BreakableDirt.mat");
+
+            GameObject root = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            root.name = $"RareBone_{species}";
+            root.layer = 6;
+            root.transform.localScale = scale;
+            root.GetComponent<MeshRenderer>().enabled = false;
+
+            if (species == DinosaurSpecies.TRex)
+            {
+                // Apex Golden T-Rex Crown Skull Core
+                CreateChildPart(PrimitiveType.Cube, "ApexCranium", root.transform, new Vector3(0f, 0.12f, -0.08f), new Vector3(8f, 0f, 0f), new Vector3(0.88f, 0.64f, 0.92f), goldMat);
+                CreateChildPart(PrimitiveType.Cube, "ApexSnout", root.transform, new Vector3(0f, 0.04f, 0.52f), new Vector3(12f, 0f, 0f), new Vector3(0.62f, 0.42f, 0.65f), goldMat);
+                CreateChildPart(PrimitiveType.Sphere, "EmberEyeGemL", root.transform, new Vector3(-0.38f, 0.24f, 0.18f), Vector3.zero, Vector3.one * 0.24f, gemMat);
+                CreateChildPart(PrimitiveType.Sphere, "EmberEyeGemR", root.transform, new Vector3(0.38f, 0.24f, 0.18f), Vector3.zero, Vector3.one * 0.24f, gemMat);
+                CreateChildPart(PrimitiveType.Cylinder, "CrownHalo", root.transform, new Vector3(0f, 0.48f, -0.06f), Vector3.zero, new Vector3(0.75f, 0.06f, 0.75f), goldMat);
+            }
+            else if (species == DinosaurSpecies.Triceratops)
+            {
+                // Royal Tri-Horned Golden Frill Crown
+                CreateChildPart(PrimitiveType.Cylinder, "RoyalFrill", root.transform, new Vector3(0f, 0.10f, -0.25f), new Vector3(48f, 0f, 0f), new Vector3(1.18f, 0.12f, 0.95f), goldMat);
+                CreateChildPart(PrimitiveType.Cylinder, "GoldHornL", root.transform, new Vector3(-0.36f, 0.24f, 0.34f), new Vector3(60f, -14f, 0f), new Vector3(0.14f, 0.55f, 0.14f), goldMat);
+                CreateChildPart(PrimitiveType.Cylinder, "GoldHornR", root.transform, new Vector3(0.36f, 0.24f, 0.34f), new Vector3(60f, 14f, 0f), new Vector3(0.14f, 0.55f, 0.14f), goldMat);
+                CreateChildPart(PrimitiveType.Cylinder, "GoldNoseHorn", root.transform, new Vector3(0f, -0.08f, 0.54f), new Vector3(36f, 0f, 0f), new Vector3(0.13f, 0.28f, 0.13f), goldMat);
+                CreateChildPart(PrimitiveType.Sphere, "CrownGem", root.transform, new Vector3(0f, 0.28f, -0.04f), Vector3.zero, Vector3.one * 0.28f, gemMat);
+            }
+            else
+            {
+                // Alpha Raptor Skull & Twin Golden Sickle Talons
+                CreateChildPart(PrimitiveType.Cube, "AlphaSkull", root.transform, new Vector3(0f, 0.10f, 0.08f), new Vector3(10f, 0f, 0f), new Vector3(0.56f, 0.42f, 0.96f), goldMat);
+                CreateChildPart(PrimitiveType.Cube, "TwinTalonL", root.transform, new Vector3(-0.34f, -0.14f, 0.22f), new Vector3(-55f, 0f, 0f), new Vector3(0.11f, 0.56f, 0.18f), goldMat);
+                CreateChildPart(PrimitiveType.Cube, "TwinTalonR", root.transform, new Vector3(0.34f, -0.14f, 0.22f), new Vector3(-55f, 0f, 0f), new Vector3(0.11f, 0.56f, 0.18f), goldMat);
+                CreateChildPart(PrimitiveType.Sphere, "AlphaCrestGem", root.transform, new Vector3(0f, 0.34f, 0.05f), Vector3.zero, Vector3.one * 0.26f, gemMat);
+            }
+
+            CollectibleArtifact art = root.AddComponent<CollectibleArtifact>();
+            SerializedObject so = new SerializedObject(art);
+            so.FindProperty("displayName").stringValue = defaultName;
+            so.FindProperty("dinoSpecies").enumValueIndex = (int)species;
+            so.FindProperty("isRareDinoBone").boolValue = true;
+            so.FindProperty("rarity").enumValueIndex = (int)ArtifactRarity.Legendary;
+            so.FindProperty("preservePrefabMeshAndMaterial").boolValue = true;
+            if (dirtMat != null)
+                so.FindProperty("dirtMaterial").objectReferenceValue = dirtMat;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+        }
+
+        private static void BuildMuseumLecternPrefab()
+        {
+            string path = $"{MuseumFolder}/MuseumLectern.prefab";
+            Material woodMat = GetOrCreateMat("Museum_LecternWood.mat", new Color(0.30f, 0.17f, 0.09f, 1f), 0.38f, 0.05f);
+            Material brassMat = GetOrCreateMat("Museum_LecternBrass.mat", new Color(0.88f, 0.70f, 0.25f, 1f), 0.75f, 0.85f);
+
+            GameObject root = new GameObject("MuseumLectern");
+            BoxCollider col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.72f, 0f);
+            col.size = new Vector3(1.15f, 1.45f, 0.85f);
+
+            CreateChildPart(PrimitiveType.Cube, "LecternBase", root.transform, new Vector3(0f, 0.06f, 0f), Vector3.zero, new Vector3(0.76f, 0.12f, 0.56f), woodMat);
+            CreateChildPart(PrimitiveType.Cube, "LecternBaseTrim", root.transform, new Vector3(0f, 0.13f, 0f), Vector3.zero, new Vector3(0.66f, 0.04f, 0.46f), brassMat);
+            CreateChildPart(PrimitiveType.Cube, "LecternPost", root.transform, new Vector3(0f, 0.58f, 0f), Vector3.zero, new Vector3(0.28f, 0.90f, 0.24f), woodMat);
+            CreateChildPart(PrimitiveType.Cube, "LecternCollar", root.transform, new Vector3(0f, 1.00f, 0f), Vector3.zero, new Vector3(0.36f, 0.06f, 0.30f), brassMat);
+
+            GameObject deskPivot = new GameObject("DeskPivot");
+            deskPivot.transform.SetParent(root.transform, false);
+            deskPivot.transform.localPosition = new Vector3(0f, 1.12f, 0.04f);
+            deskPivot.transform.localRotation = Quaternion.Euler(36f, 0f, 0f);
+
+            CreateChildPart(PrimitiveType.Cube, "DeskBoard", deskPivot.transform, Vector3.zero, Vector3.zero, new Vector3(1.12f, 0.07f, 0.68f), woodMat);
+            CreateChildPart(PrimitiveType.Cube, "DeskBrassFrame", deskPivot.transform, new Vector3(0f, 0.01f, 0f), Vector3.zero, new Vector3(1.16f, 0.045f, 0.72f), brassMat);
+            CreateChildPart(PrimitiveType.Cube, "DeskLip", deskPivot.transform, new Vector3(0f, 0.055f, 0.33f), Vector3.zero, new Vector3(1.14f, 0.05f, 0.045f), brassMat);
+
+            GameObject canvasObj = new GameObject("LecternPlaqueCanvas");
+            canvasObj.transform.SetParent(deskPivot.transform, false);
+            canvasObj.transform.localPosition = new Vector3(0f, 0.042f, 0f);
+            canvasObj.transform.localRotation = Quaternion.Euler(90f, 180f, 0f);
+            canvasObj.transform.localScale = Vector3.one * 0.0022f;
+
+            Canvas c = canvasObj.AddComponent<Canvas>();
+            c.renderMode = RenderMode.WorldSpace;
+            RectTransform cRt = canvasObj.GetComponent<RectTransform>();
+            cRt.sizeDelta = new Vector2(470f, 260f);
+
+            GameObject bgObj = new GameObject("PlaqueBg");
+            bgObj.transform.SetParent(canvasObj.transform, false);
+            RectTransform bgRt = bgObj.AddComponent<RectTransform>();
+            bgRt.anchorMin = Vector2.zero;
+            bgRt.anchorMax = Vector2.one;
+            bgRt.offsetMin = Vector2.zero;
+            bgRt.offsetMax = Vector2.zero;
+            bgObj.AddComponent<Image>().color = new Color(0.11f, 0.08f, 0.05f, 0.96f);
+            Outline ol = bgObj.AddComponent<Outline>();
+            ol.effectColor = new Color(0.88f, 0.70f, 0.28f, 1f);
+            ol.effectDistance = new Vector2(4f, -4f);
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            CreateLecternText("Title", bgObj.transform, font, "DINOSAUR EXHIBIT", 32, new Color(0.98f, 0.84f, 0.42f, 1f), new Vector2(0f, 0.56f), new Vector2(1f, 0.96f));
+            CreateLecternText("Count", bgObj.transform, font, "NORMAL: 0/90  •  RARE: 0/10", 24, new Color(0.96f, 0.90f, 0.74f, 1f), new Vector2(0f, 0.08f), new Vector2(1f, 0.54f));
+
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+        }
+
+        private static void CreateLecternText(string name, Transform parent, Font font, string content, int size, Color col, Vector2 minA, Vector2 maxA)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            Text t = go.AddComponent<Text>();
+            if (font != null) t.font = font;
+            t.text = content;
+            t.fontSize = size;
+            t.fontStyle = FontStyle.Bold;
+            t.color = col;
+            t.alignment = TextAnchor.MiddleCenter;
+            RectTransform rt = t.rectTransform;
+            rt.anchorMin = minA;
+            rt.anchorMax = maxA;
+            rt.offsetMin = new Vector2(12f, 4f);
+            rt.offsetMax = new Vector2(-12f, -4f);
         }
 
         private static void CreateChildPart(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 euler, Vector3 scale, Material mat)

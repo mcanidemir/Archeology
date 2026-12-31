@@ -274,6 +274,7 @@ namespace Archeology.Networking
             CoopChatUI.OnLocalChatSubmitted += OnLocalChatSubmitted;
             BeanCosmetics.OnLocalCosmeticsChanged += SendLocalCosmetics;
             TntProjectile.OnAnyLocalTntDetonated += OnLocalTntDetonated;
+            DinosaurExhibit.OnLocalExhibitUpdated += OnLocalDinoExhibitUpdated;
         }
 
         private void UnbindLocalPlayerEvents()
@@ -305,6 +306,7 @@ namespace Archeology.Networking
             CoopChatUI.OnLocalChatSubmitted -= OnLocalChatSubmitted;
             BeanCosmetics.OnLocalCosmeticsChanged -= SendLocalCosmetics;
             TntProjectile.OnAnyLocalTntDetonated -= OnLocalTntDetonated;
+            DinosaurExhibit.OnLocalExhibitUpdated -= OnLocalDinoExhibitUpdated;
         }
 
         private void OnLocalSwingStarted()
@@ -313,6 +315,32 @@ namespace Archeology.Networking
                 return;
 
             ServerRpc_PlayShovelSwing();
+        }
+
+        private void OnLocalDinoExhibitUpdated(DinosaurSpecies species, int newNormal, int newRare)
+        {
+            if (!IsOwner || !IsClientInitialized)
+                return;
+
+            ServerRpc_SyncDinoExhibit((int)species, newNormal, newRare);
+        }
+
+        [ServerRpc]
+        private void ServerRpc_SyncDinoExhibit(int speciesId, int newNormal, int newRare)
+        {
+            DinosaurExhibit ex = DinosaurExhibit.FindBySpecies((DinosaurSpecies)speciesId);
+            if (ex != null && !IsOwner)
+                ex.ApplyNetworkAssembledCounts(newNormal, newRare);
+
+            ObserversRpc_SyncDinoExhibit(speciesId, newNormal, newRare);
+        }
+
+        [ObserversRpc(ExcludeOwner = true)]
+        private void ObserversRpc_SyncDinoExhibit(int speciesId, int newNormal, int newRare)
+        {
+            DinosaurExhibit ex = DinosaurExhibit.FindBySpecies((DinosaurSpecies)speciesId);
+            if (ex != null)
+                ex.ApplyNetworkAssembledCounts(newNormal, newRare);
         }
 
         private void OnLocalTntDetonated(Vector3 blastPos, float blastRadius)
@@ -643,6 +671,22 @@ namespace Archeology.Networking
             EconomyManager econ = EconomyManager.EnsureExists();
             econ.ExportSaveState(out int savedGold, out List<string> keys, out List<int> levels);
             TargetRpc_SyncEconomySnapshot(Owner, savedGold, keys.ToArray(), levels.ToArray());
+
+            // 6. Sync all 3 Dinosaur Skeleton Exhibits (normal + rare counts)
+            for (int i = 0; i < DinosaurExhibit.AllExhibits.Count; i++)
+            {
+                DinosaurExhibit ex = DinosaurExhibit.AllExhibits[i];
+                if (ex != null && ex.AssembledCount > 0)
+                    TargetRpc_SyncDinoExhibit(Owner, (int)ex.Species, ex.NormalAssembledCount, ex.RareAssembledCount);
+            }
+        }
+
+        [TargetRpc]
+        private void TargetRpc_SyncDinoExhibit(NetworkConnection target, int speciesId, int normalCount, int rareCount)
+        {
+            DinosaurExhibit ex = DinosaurExhibit.FindBySpecies((DinosaurSpecies)speciesId);
+            if (ex != null)
+                ex.ApplyNetworkAssembledCounts(normalCount, rareCount);
         }
 
         [TargetRpc]

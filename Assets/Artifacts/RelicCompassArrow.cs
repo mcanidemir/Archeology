@@ -238,7 +238,7 @@ namespace Archeology.Artifacts
             }
 
             // Smooth exponential proximity curve: slow beeps at edge of range, rapid frantic beeps right over relic
-            float effectiveMax = compassLevel == 1 ? 14f : (compassLevel == 2 ? 28f : 42f);
+            float effectiveMax = compassLevel == 1 ? 18f : (compassLevel == 2 ? 45f : 115f);
             float proximity = Mathf.Clamp01(Mathf.InverseLerp(effectiveMax, 1.0f, dist));
             float curved = proximity * proximity;
             float interval = Mathf.Lerp(maxBeepInterval, minBeepInterval, curved);

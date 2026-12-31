@@ -128,10 +128,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Archeology.Artifacts.CollectibleArtifact
   displayName: Legendary Golden Sun Artifact
   rarity: 4
+  dinoSpecies: 0
+  isRareDinoBone: 0
   sourcePrefab: {fileID: 0}
   preservePrefabMeshAndMaterial: 1
   enableBuriedPhysics: 1
-  dirtMaterial: {fileID: 0}
+  dirtMaterial: {fileID: 2100000, guid: a1b2c3d4e5f6478990123456789abc03, type: 2}
   dirtPartCount: 6
   includeSideDirtParts: 1
   onFullyCleaned:
