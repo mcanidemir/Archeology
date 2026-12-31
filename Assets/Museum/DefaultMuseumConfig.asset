@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70d27dff3fc746e4b923879ce9716fe0, type: 3}
+  m_Name: DefaultMuseumConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Archeology.Museum.MuseumLayoutConfig
+  walkableGroundLayer: 6
+  museumOrigin: {x: 0, y: 0, z: 0}
+  repositionPlayerAndSpawns: 1
+  naveWidth: 28
+  naveLength: 48
+  wallHeight: 12.7
+  floor2Height: 5.45
+  floor3Height: 10.5
+  wingLength: 27
+  wingWidth: 16.5
+  wingWallHeight: 10.8
+  heroExhibitFrameSize: {x: 10.6, y: 16.6}
+  columnPrefab: {fileID: 511706673923972904, guid: f1248b95a3e1d8f4fbee19d6380d5683, type: 3}
+  marketStallPrefab: {fileID: 4491883551867349827, guid: fb633ec7eb018be41b3a5bbab3696c56, type: 3}
+  displayPedestalPrefab: {fileID: 3000006000, guid: c3d4e5f6a7b84901923456789abcde06, type: 3}
+  cleaningStationPrefab: {fileID: 3000004000, guid: c3d4e5f6a7b84901923456789abcde04, type: 3}
+  diggableDirtPatchPrefab: {fileID: 3000002000, guid: c3d4e5f6a7b84901923456789abcde02, type: 3}
+  limestoneMain: {fileID: 2100000, guid: 2f9e3e509a849c248840c4a4d58a4275, type: 2}
+  limestoneTrim: {fileID: 2100000, guid: b8becc6bfdcf5f744a13146088d5d284, type: 2}
+  marbleFloor: {fileID: 2100000, guid: 919dd36c878ef4141bc866d86b16f082, type: 2}
+  travertineRoad: {fileID: 2100000, guid: b7650f9638522b946a00aec053e4fadf, type: 2}
+  wroughtIron: {fileID: 2100000, guid: e75fc18bb241680479b8e931ff4eb24e, type: 2}
+  gildedBrass: {fileID: 2100000, guid: b0bd5022f73de40499e74b37ef23351f, type: 2}
+  skylightGlass: {fileID: 2100000, guid: c77956f3be57b344aa2c2bbe465b9beb, type: 2}
+  courtyardSand: {fileID: 2100000, guid: d5203f627557a2f4687edb5d4e0ff0df, type: 2}
+  woodTimber: {fileID: 2100000, guid: 472d3c94abe040c4ba20b75c1753c12a, type: 2}
+  marketAwningMaterials:
+  - {fileID: 2100000, guid: 7f27bbbaa1f9e654e93f4735838c2749, type: 2}
+  - {fileID: 2100000, guid: 61f7e15a96782e543b5956793c4f1cc1, type: 2}
+  - {fileID: 2100000, guid: 48c94f87ac656004b863718af702d502, type: 2}
+  - {fileID: 2100000, guid: 3213290f5657f5d4490cc9322d3c6d1d, type: 2}
