@@ -167,6 +167,7 @@ namespace Archeology.Artifacts
             if (ShopUI.IsAnyShopOpen || ShopUI.LastClosedFrame == Time.frameCount ||
                 CustomizationUI.IsOpen || CustomizationUI.LastClosedFrame == Time.frameCount ||
                 ArtifactPickerUI.IsOpen || ArtifactPickerUI.LastClosedFrame == Time.frameCount ||
+                InventoryUI.IsOpen || InventoryUI.LastClosedFrame == Time.frameCount ||
                 CleaningStation.LastExitedCleaningFrame == Time.frameCount)
                 return;
 

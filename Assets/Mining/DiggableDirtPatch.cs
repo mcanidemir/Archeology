@@ -104,6 +104,9 @@ namespace Archeology.Mining
         private AudioSource audioSource;
 
         private float[,,] density;
+        private float[,,] skyLight;
+        private int[] skyBfsQueue;
+        private Material runtimeVoxelLitMat;
         private int gridX;
         private int gridY;
         private int gridZ;
@@ -327,6 +330,55 @@ namespace Archeology.Mining
         }
 
         /// <summary>
+        /// Samples a 3x3 column of voxels directly above <paramref name="worldPosition"/> up to the top of the pit,
+        /// returning the average thickness of solid dirt in meters (0m = open sky directly above).
+        /// </summary>
+        public float SampleOverheadDirtThickness(Vector3 worldPosition)
+        {
+            if (density == null || voxelSize <= 0.0001f)
+                return 0f;
+
+            Vector3 localPos = transform.InverseTransformPoint(worldPosition);
+            int cx = Mathf.RoundToInt((localPos.x - originOffset.x) / voxelSize);
+            int cy = Mathf.RoundToInt((localPos.y - originOffset.y) / voxelSize);
+            int cz = Mathf.RoundToInt((localPos.z - originOffset.z) / voxelSize);
+
+            if (cx < 0 || cx >= gridX || cz < 0 || cz >= gridZ)
+                return 0f;
+
+            int startY = Mathf.Max(1, cy + 1);
+            if (startY >= gridY - 1)
+                return 0f;
+
+            int solidCount = 0;
+            int columns = 0;
+
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                int z = cz + dz;
+                if (z < 1 || z >= gridZ - 1) continue;
+
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int x = cx + dx;
+                    if (x < 1 || x >= gridX - 1) continue;
+
+                    columns++;
+                    for (int y = startY; y < gridY - 1; y++)
+                    {
+                        if (density[x, y, z] >= isoLevel)
+                            solidCount++;
+                    }
+                }
+            }
+
+            if (columns == 0)
+                return 0f;
+
+            return (solidCount / (float)columns) * voxelSize;
+        }
+
+        /// <summary>
         /// Immediately removes all dirt voxels in this volume (used by the Dev Cheat Menu)
         /// so all buried artifacts are exposed at once.
         /// </summary>
@@ -336,6 +388,7 @@ namespace Archeology.Mining
                 return;
 
             System.Array.Clear(density, 0, density.Length);
+            RecomputeSkyLight();
             pendingVisualRebuildQueue.Clear();
             RebuildAllChunks();
             WakeAllBuriedArtifacts();
@@ -410,6 +463,7 @@ namespace Archeology.Mining
             gridZ = Mathf.Clamp(Mathf.CeilToInt(length / voxelSize) + 3, 6, 96);
 
             density = new float[gridX, gridY, gridZ];
+            skyLight = new float[gridX, gridY, gridZ];
 
             float totalW = (gridX - 1) * voxelSize;
             float totalL = (gridZ - 1) * voxelSize;
@@ -443,6 +497,8 @@ namespace Archeology.Mining
                 }
             }
 
+            RecomputeSkyLight();
+
             if (Application.isPlaying)
             {
                 // Disable root mesh/collider and use fast spatial child chunks at runtime
@@ -461,11 +517,134 @@ namespace Archeology.Mining
 
                 VolumetricMesher.BuildMesh(
                     density, voxelSize, originOffset, isoLevel,
-                    meshVertices, meshNormals, meshUvs, meshTriangles, editPreviewMesh
+                    meshVertices, meshNormals, meshUvs, meshTriangles, editPreviewMesh, skyLight
                 );
                 rootMeshFilter.sharedMesh = editPreviewMesh;
                 rootMeshCollider.sharedMesh = null;
                 rootMeshCollider.sharedMesh = editPreviewMesh;
+            }
+        }
+
+        private Material GetOrCreateVoxelLitMaterial()
+        {
+            if (runtimeVoxelLitMat != null)
+                return runtimeVoxelLitMat;
+
+            Material src = rootMeshRenderer != null ? rootMeshRenderer.sharedMaterial : null;
+            Shader voxelShader = Shader.Find("Archeology/VoxelLitDirt");
+            if (voxelShader == null)
+                return src;
+
+            runtimeVoxelLitMat = new Material(voxelShader) { name = "VoxelLitDirt_Runtime" };
+            if (src != null)
+            {
+                if (src.HasProperty("_BaseColor"))
+                    runtimeVoxelLitMat.SetColor("_BaseColor", src.GetColor("_BaseColor"));
+                else if (src.HasProperty("_Color"))
+                    runtimeVoxelLitMat.SetColor("_BaseColor", src.GetColor("_Color"));
+
+                if (src.HasProperty("_BaseMap") && src.GetTexture("_BaseMap") != null)
+                    runtimeVoxelLitMat.SetTexture("_BaseMap", src.GetTexture("_BaseMap"));
+                else if (src.mainTexture != null)
+                    runtimeVoxelLitMat.SetTexture("_BaseMap", src.mainTexture);
+            }
+            return runtimeVoxelLitMat;
+        }
+
+        /// <summary>
+        /// Propagates world-space 3D voxel sky-light straight down open shafts (1.0) and smoothly around
+        /// corners into horizontal tunnels via 3D BFS flood-fill (Minecraft-style sky-light propagation).
+        /// </summary>
+        private void RecomputeSkyLight()
+        {
+            if (density == null)
+                return;
+
+            if (skyLight == null || skyLight.GetLength(0) != gridX || skyLight.GetLength(1) != gridY || skyLight.GetLength(2) != gridZ)
+                skyLight = new float[gridX, gridY, gridZ];
+            else
+                System.Array.Clear(skyLight, 0, skyLight.Length);
+
+            int totalCells = gridX * gridY * gridZ;
+            if (skyBfsQueue == null || skyBfsQueue.Length < totalCells)
+                skyBfsQueue = new int[totalCells];
+
+            int qHead = 0;
+            int qTail = 0;
+            int strideZ = gridX * gridY;
+
+            // 1. Seed vertical sky columns strictly inside the pit interior (never down the outer retaining wall shell)
+            for (int z = 1; z < gridZ - 1; z++)
+            {
+                for (int x = 1; x < gridX - 1; x++)
+                {
+                    for (int y = gridY - 1; y >= 1; y--)
+                    {
+                        if (density[x, y, z] >= isoLevel)
+                            break;
+
+                        skyLight[x, y, z] = 1.0f;
+
+                        // Enqueue air cells that can spill sideways into covered tunnels
+                        bool canSpill =
+                            (x > 1 && density[x - 1, y, z] < isoLevel) ||
+                            (x < gridX - 2 && density[x + 1, y, z] < isoLevel) ||
+                            (z > 1 && density[x, y, z - 1] < isoLevel) ||
+                            (z < gridZ - 2 && density[x, y, z + 1] < isoLevel);
+
+                        if (canSpill && qTail < skyBfsQueue.Length)
+                        {
+                            skyBfsQueue[qTail++] = x + y * gridX + z * strideZ;
+                        }
+                    }
+                }
+            }
+
+            // 2. 3D BFS flood-fill around tunnel corners (~14 voxels / ~10m of smooth sky-light spill into horizontal tunnels)
+            const float stepDecay = 1f / 14.0f;
+            while (qHead < qTail)
+            {
+                int packed = skyBfsQueue[qHead++];
+                int z = packed / strideZ;
+                int rem = packed - z * strideZ;
+                int y = rem / gridX;
+                int x = rem - y * gridX;
+
+                float nextVal = skyLight[x, y, z] - stepDecay;
+                if (nextVal <= 0.01f)
+                    continue;
+
+                // 6-neighbor propagation inside pit interior air voxels
+                if (x > 1 && density[x - 1, y, z] < isoLevel && nextVal > skyLight[x - 1, y, z])
+                {
+                    skyLight[x - 1, y, z] = nextVal;
+                    if (qTail < skyBfsQueue.Length) skyBfsQueue[qTail++] = (x - 1) + y * gridX + z * strideZ;
+                }
+                if (x < gridX - 2 && density[x + 1, y, z] < isoLevel && nextVal > skyLight[x + 1, y, z])
+                {
+                    skyLight[x + 1, y, z] = nextVal;
+                    if (qTail < skyBfsQueue.Length) skyBfsQueue[qTail++] = (x + 1) + y * gridX + z * strideZ;
+                }
+                if (z > 1 && density[x, y, z - 1] < isoLevel && nextVal > skyLight[x, y, z - 1])
+                {
+                    skyLight[x, y, z - 1] = nextVal;
+                    if (qTail < skyBfsQueue.Length) skyBfsQueue[qTail++] = x + y * gridX + (z - 1) * strideZ;
+                }
+                if (z < gridZ - 2 && density[x, y, z + 1] < isoLevel && nextVal > skyLight[x, y, z + 1])
+                {
+                    skyLight[x, y, z + 1] = nextVal;
+                    if (qTail < skyBfsQueue.Length) skyBfsQueue[qTail++] = x + y * gridX + (z + 1) * strideZ;
+                }
+                if (y > 1 && density[x, y - 1, z] < isoLevel && nextVal > skyLight[x, y - 1, z])
+                {
+                    skyLight[x, y - 1, z] = nextVal;
+                    if (qTail < skyBfsQueue.Length) skyBfsQueue[qTail++] = x + (y - 1) * gridX + z * strideZ;
+                }
+                if (y < gridY - 1 && density[x, y + 1, z] < isoLevel && nextVal > skyLight[x, y + 1, z])
+                {
+                    skyLight[x, y + 1, z] = nextVal;
+                    if (qTail < skyBfsQueue.Length) skyBfsQueue[qTail++] = x + (y + 1) * gridX + z * strideZ;
+                }
             }
         }
 
@@ -478,7 +657,7 @@ namespace Archeology.Mining
             int countX = Mathf.Max(1, chunksPerAxis);
             int countZ = Mathf.Max(1, chunksPerAxis);
 
-            Material mat = rootMeshRenderer != null ? rootMeshRenderer.sharedMaterial : null;
+            Material mat = GetOrCreateVoxelLitMaterial();
 
             for (int cz = 0; cz < countZ; cz++)
             {
@@ -612,10 +791,14 @@ namespace Archeology.Mining
             // Automatically destroy any small disconnected floating dirt crumbs left around the carve!
             PruneSmallFloatingIslands(ref minX, ref maxX, ref minY, ref maxY, ref minZ, ref maxZ);
 
+            // Recompute world-space 3D voxel sky-light so shafts & tunnels update lighting live
+            RecomputeSkyLight();
+
             if (rebuildAffectedChunks)
             {
-                // Expand by 1 cell because a voxel at index i touches cells (i-1) and i
-                RebuildChunksInRange(minX - 1, maxX, minZ - 1, maxZ);
+                // Expand by light spill margin so adjacent tunnel chunks receive newly spilled skylight
+                const int lightMargin = 15;
+                RebuildChunksInRange(minX - lightMargin, maxX + lightMargin, minZ - lightMargin, maxZ + lightMargin);
             }
 
             // Wake physics on any buried artifacts that just lost their dirt support
@@ -780,7 +963,8 @@ namespace Archeology.Mining
                 meshNormals,
                 meshUvs,
                 meshTriangles,
-                chunk.Mesh
+                chunk.Mesh,
+                skyLight
             );
 
             chunk.Filter.sharedMesh = chunk.Mesh;

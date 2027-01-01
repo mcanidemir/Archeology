@@ -100,6 +100,7 @@ namespace Archeology.Artifacts
             bool modalOpen = ShopUI.IsAnyShopOpen ||
                              CustomizationUI.IsOpen ||
                              ArtifactPickerUI.IsOpen ||
+                             InventoryUI.IsOpen ||
                              CheatMenu.IsOpen;
 
             if (!modalOpen && (interaction == null || !interaction.IsInCleaningMode))
@@ -123,9 +124,6 @@ namespace Archeology.Artifacts
 
         private void DrawInventoryPanel()
         {
-            if (inventory == null)
-                return;
-
             RefreshInventoryCacheIfNeeded();
 
             EconomyManager econ = EconomyManager.Instance;
@@ -146,24 +144,95 @@ namespace Archeology.Artifacts
                 goldFlashTimer = Mathf.Max(0f, goldFlashTimer - Time.unscaledDeltaTime);
             }
 
-            float panelHeight = 92f + cachedVisibleCount * 20f;
-            Rect panelRect = new Rect(16f, 16f, 250f, panelHeight);
+            // Unified Top-Left Health, Oxygen, Headlamp & Gold Card (278 x 166)
+            const float x = 16f;
+            const float y = 16f;
+            const float w = 278f;
+            const float h = 166f;
 
-            GUI.Box(panelRect, GUIContent.none, panelStyle);
+            // Gilded outer border + dark umber card fill
+            DrawSolidRect(new Rect(x - 2f, y - 2f, w + 4f, h + 4f), new Color(0.83f, 0.65f, 0.27f, 0.95f));
+            DrawSolidRect(new Rect(x, y, w, h), new Color(0.10f, 0.07f, 0.05f, 0.90f));
+
+            // 1. HEALTH BAR
+            Archeology.Player.HealthSystem health = Archeology.Player.HealthSystem.Instance;
+            float hpCur = health != null ? health.CurrentHealth : 100f;
+            float hpMax = health != null ? health.MaxHealth : 100f;
+            float hpNorm = health != null ? health.Normalized : 1f;
+            DrawVitalBar(x + 12f, y + 10f, w - 24f, "HEALTH", $"{Mathf.RoundToInt(hpCur)} / {Mathf.RoundToInt(hpMax)}", hpNorm, new Color(0.84f, 0.19f, 0.18f, 1f));
+
+            // 2. OXYGEN (O2) BAR + DEPTH INDICATOR
+            Archeology.Player.OxygenAndHeadlampSystem oxy = Archeology.Player.OxygenAndHeadlampSystem.Instance;
+            float o2Cur = oxy != null ? oxy.CurrentOxygen : 100f;
+            float o2Max = oxy != null ? oxy.MaxOxygen : 100f;
+            float o2Norm = oxy != null ? oxy.OxygenNormalized : 1f;
+            int depthM = oxy != null ? Mathf.RoundToInt(oxy.CurrentDepthMeters) : 0;
+            string o2Label = depthM >= 5 ? $"OXYGEN  ({depthM}m)" : "OXYGEN";
+            Color o2Col = o2Norm < 0.25f
+                ? Color.Lerp(new Color(0.92f, 0.20f, 0.18f, 1f), new Color(0.28f, 0.82f, 0.98f, 1f), Mathf.PingPong(Time.time * 5f, 1f))
+                : new Color(0.24f, 0.78f, 0.96f, 1f);
+            DrawVitalBar(x + 12f, y + 48f, w - 24f, o2Label, $"{Mathf.RoundToInt(o2Cur)} / {Mathf.RoundToInt(o2Max)}", o2Norm, o2Col);
+
+            // 3. HEADLAMP BATTERY ([L]) BAR
+            float batCur = oxy != null ? oxy.CurrentBattery : 100f;
+            float batMax = oxy != null ? oxy.MaxBattery : 100f;
+            float batNorm = oxy != null ? oxy.BatteryNormalized : 1f;
+            bool lampOn = oxy == null || oxy.IsLampOn;
+            string lampLabel = lampOn ? "LAMP [F] ON" : "LAMP [F] OFF";
+            Color lampCol = lampOn
+                ? new Color(0.98f, 0.78f, 0.22f, 1f)
+                : new Color(0.45f, 0.40f, 0.30f, 1f);
+            DrawVitalBar(x + 12f, y + 86f, w - 24f, lampLabel, $"{Mathf.RoundToInt(batCur)} / {Mathf.RoundToInt(batMax)}", batNorm, lampCol);
+
+            // Thin gold divider
+            DrawSolidRect(new Rect(x + 12f, y + 128f, w - 24f, 1f), new Color(0.83f, 0.65f, 0.27f, 0.40f));
+
+            // 4. GOLD & COMPACT [I] SATCHEL BADGE UNDERNEATH THE BARS
             bool flashing = goldFlashTimer > 0f;
-            GUI.Label(new Rect(28f, 24f, 160f, 22f), cachedGoldText, flashing ? goldFlashStyle : titleStyle);
+            GUI.Label(new Rect(x + 12f, y + 135f, 145f, 24f), cachedGoldText, flashing ? goldFlashStyle : titleStyle);
             if (flashing && !string.IsNullOrEmpty(cachedGoldDeltaText))
             {
-                GUI.Label(new Rect(186f, 24f, 68f, 22f), cachedGoldDeltaText, goldFlashStyle);
+                GUI.Label(new Rect(x + 116f, y + 135f, 60f, 24f), cachedGoldDeltaText, goldFlashStyle);
             }
-            GUI.Label(new Rect(28f, 46f, 226f, 22f), cachedHeaderText, titleStyle);
-            GUI.Label(new Rect(28f, 68f, 226f, 20f), cachedCountsText, bodyStyle);
 
-            for (int i = 0; i < cachedVisibleCount; i++)
+            if (inventory != null)
             {
-                GUI.Label(new Rect(28f, 94f + i * 20f, 226f, 18f), cachedItemLines[i], bodyStyle);
+                string satchelBadge = $"[I] {inventory.Count}/{inventory.MaxCapacity}";
+                Rect badgeRect = new Rect(x + w - 92f, y + 135f, 80f, 22f);
+                DrawSolidRect(badgeRect, new Color(0.83f, 0.65f, 0.27f, 0.20f));
+                GUI.Label(badgeRect, satchelBadge, promptStyle);
             }
         }
+
+        private void DrawVitalBar(float x, float y, float width, string label, string readout, float fill01, Color fillColor)
+        {
+            GUI.Label(new Rect(x, y, width * 0.55f, 16f), label, bodyStyle);
+
+            Color prev = GUI.color;
+            GUI.color = new Color(0.96f, 0.90f, 0.76f, 1f);
+            GUI.Label(new Rect(x + width * 0.45f, y, width * 0.55f, 16f), readout, rightAlignStyle);
+            GUI.color = prev;
+
+            Rect trackRect = new Rect(x, y + 18f, width, 14f);
+            DrawSolidRect(new Rect(trackRect.x - 1f, trackRect.y - 1f, trackRect.width + 2f, trackRect.height + 2f), new Color(0.55f, 0.42f, 0.18f, 0.9f));
+            DrawSolidRect(trackRect, new Color(0.06f, 0.04f, 0.03f, 0.95f));
+
+            float fillW = Mathf.Clamp01(fill01) * (trackRect.width - 2f);
+            if (fillW > 0.5f)
+            {
+                DrawSolidRect(new Rect(trackRect.x + 1f, trackRect.y + 1f, fillW, trackRect.height - 2f), fillColor);
+            }
+        }
+
+        private void DrawSolidRect(Rect rect, Color color)
+        {
+            Color prev = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, crosshairTexture);
+            GUI.color = prev;
+        }
+
+        private GUIStyle rightAlignStyle;
 
         private void DrawInteractionPrompt()
         {
@@ -228,8 +297,14 @@ namespace Archeology.Artifacts
 
             bodyStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 13,
-                normal = { textColor = new Color(0.92f, 0.92f, 0.92f, 1f) }
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color(0.95f, 0.90f, 0.78f, 1f) }
+            };
+
+            rightAlignStyle = new GUIStyle(bodyStyle)
+            {
+                alignment = TextAnchor.MiddleRight
             };
 
             promptStyle = new GUIStyle(GUI.skin.box)

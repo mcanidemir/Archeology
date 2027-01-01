@@ -18,10 +18,32 @@ namespace Archeology.Mining
     /// </summary>
     public class DigPitRopeSystem : MonoBehaviour
     {
-        [Header("Rope Climbing")]
-        [SerializeField, Min(1f)] private float climbSpeed = 13.5f;
+        [Header("Rope Climbing (Unlocked via Tool Upgrades Shop)")]
+        [SerializeField, Min(0)] private int ropeLevel = 0;
+        [SerializeField, Min(1f)] private float climbSpeed = 11.0f;
         [SerializeField, Min(0.5f)] private float rimPullSpeed = 6.5f;
         [SerializeField, Min(0.1f)] private float ropeWidth = 0.055f;
+
+        public static DigPitRopeSystem Instance { get; private set; }
+        public int RopeLevel => ropeLevel;
+        public bool IsRopeUnlocked => ropeLevel > 0;
+
+        public void SetRopeLevel(int level)
+        {
+            ropeLevel = Mathf.Clamp(level, 0, 3);
+            climbSpeed = ropeLevel == 1 ? 11.0f : (ropeLevel == 2 ? 17.0f : 25.0f);
+            if (ropeLevel <= 0)
+            {
+                if (isClimbing) StopClimbing();
+                SetRopeVisualsActive(false);
+                if (fixedHoistRoot != null) fixedHoistRoot.SetActive(false);
+                if (promptRoot != null) promptRoot.SetActive(false);
+            }
+            else if (hoistPatch != null && fixedHoistRoot != null)
+            {
+                fixedHoistRoot.SetActive(true);
+            }
+        }
 
         private PlayerMovement playerMovement;
         private PlayerInteraction playerInteraction;
@@ -75,6 +97,7 @@ namespace Archeology.Mining
 
         private void Awake()
         {
+            Instance = this;
             playerMovement = GetComponent<PlayerMovement>();
             playerInteraction = GetComponent<PlayerInteraction>();
 
@@ -86,6 +109,7 @@ namespace Archeology.Mining
 
         private void OnDestroy()
         {
+            if (Instance == this) Instance = null;
             if (playerMovement != null && isClimbing)
                 playerMovement.SetClimbingRope(false);
 
@@ -104,6 +128,16 @@ namespace Archeology.Mining
             if (playerMovement == null)
                 return;
 
+            // Rope is locked until purchased at the Yellow Tool Upgrades Shop!
+            if (ropeLevel <= 0)
+            {
+                if (isClimbing) StopClimbing();
+                SetRopeVisualsActive(false);
+                if (fixedHoistRoot != null && fixedHoistRoot.activeSelf) fixedHoistRoot.SetActive(false);
+                if (promptRoot != null && promptRoot.activeSelf) promptRoot.SetActive(false);
+                return;
+            }
+
             RefreshPatchesIfNeeded();
             EvaluateDigZoneState();
 
@@ -111,13 +145,14 @@ namespace Archeology.Mining
                                   !ShopUI.IsAnyShopOpen &&
                                   !CustomizationUI.IsOpen &&
                                   !ArtifactPickerUI.IsOpen &&
+                                  !InventoryUI.IsOpen &&
                                   !CheatMenu.IsOpen &&
                                   !CoopChatUI.IsTyping &&
                                   (playerInteraction == null || !playerInteraction.IsInCleaningMode);
 
-            bool holdingF = gameplayLocked && Keyboard.current != null && Keyboard.current.fKey.isPressed;
+            bool holdingClimb = gameplayLocked && Keyboard.current != null && Keyboard.current.cKey.isPressed;
 
-            if (inDigZone && (canClimbNow || isClimbing) && holdingF)
+            if (inDigZone && (canClimbNow || isClimbing) && holdingClimb)
             {
                 if (!isClimbing)
                 {
@@ -554,7 +589,7 @@ namespace Archeology.Mining
             {
                 promptText.text = isClimbing
                     ? "CLIMBING ROPE TO SURFACE..."
-                    : "Hold [F] Climb Rope";
+                    : "Hold [C] Climb Rope";
             }
 
             if (promptBg != null)
@@ -676,7 +711,7 @@ namespace Archeology.Mining
             promptText = txtObj.AddComponent<Text>();
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font != null) promptText.font = font;
-            promptText.text = "Hold [F] Climb Rope";
+            promptText.text = "Hold [C] Climb Rope";
             promptText.fontSize = 18;
             promptText.fontStyle = FontStyle.Bold;
             promptText.color = new Color(0.98f, 0.88f, 0.56f, 1f);

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Archeology.UI
 {
@@ -14,11 +16,19 @@ namespace Archeology.UI
         private const string TargetFpsKey = "Archeology_TargetFps";
         private const string VSyncKey = "Archeology_VSync";
         private const string MonitorIndexKey = "Archeology_MonitorIndex";
+        private const string BrightnessKey = "Archeology_Brightness";
+        private const string BloomKey = "Archeology_Bloom";
 
         public const float MinSensitivity = 1f;
         public const float MaxSensitivity = 100f;
         public const float DefaultSensitivity = 40f;
         public const float DefaultVolume = 0.8f;
+        public const float MinBrightness = -1.5f;
+        public const float MaxBrightness = 1.5f;
+        public const float DefaultBrightness = 0f;
+        public const float MinBloom = 0f;
+        public const float MaxBloom = 1.5f;
+        public const float DefaultBloom = 0.35f;
 
         /// <summary>Supported FPS lock presets (-1 = Unlimited).</summary>
         public static readonly int[] FpsPresets = { 30, 60, 144, -1 };
@@ -32,8 +42,14 @@ namespace Archeology.UI
         public static int TargetFps { get; private set; } = DefaultTargetFps;
         public static bool VSyncEnabled { get; private set; } = DefaultVSync;
         public static int SelectedMonitorIndex { get; private set; } = DefaultMonitorIndex;
+        public static float Brightness { get; private set; } = DefaultBrightness;
+        public static float BloomIntensity { get; private set; } = DefaultBloom;
 
         private static readonly List<DisplayInfo> CachedDisplays = new List<DisplayInfo>(4);
+        private static Volume runtimePostVolume;
+        private static Tonemapping runtimeTonemapping;
+        private static ColorAdjustments runtimeColorAdj;
+        private static Bloom runtimeBloom;
 
         public static void LoadAndApply(PlayerCam playerCam)
         {
@@ -43,11 +59,84 @@ namespace Archeology.UI
             TargetFps = SanitizeTargetFps(PlayerPrefs.GetInt(TargetFpsKey, DefaultTargetFps));
             VSyncEnabled = PlayerPrefs.GetInt(VSyncKey, DefaultVSync ? 1 : 0) != 0;
             SelectedMonitorIndex = PlayerPrefs.GetInt(MonitorIndexKey, DefaultMonitorIndex);
+            Brightness = Mathf.Clamp(PlayerPrefs.GetFloat(BrightnessKey, DefaultBrightness), MinBrightness, MaxBrightness);
+            BloomIntensity = Mathf.Clamp(PlayerPrefs.GetFloat(BloomKey, DefaultBloom), MinBloom, MaxBloom);
 
             ApplySensitivity(playerCam, Sensitivity);
             AudioListener.volume = MasterVolume;
             ApplyDisplayTiming();
             ApplyMonitorSelection();
+            ApplyPostProcessing();
+        }
+
+        public static void SetBrightness(float evOffset)
+        {
+            Brightness = Mathf.Clamp(evOffset, MinBrightness, MaxBrightness);
+            PlayerPrefs.SetFloat(BrightnessKey, Brightness);
+            PlayerPrefs.Save();
+            ApplyPostProcessing();
+        }
+
+        public static void SetBloomIntensity(float intensity)
+        {
+            BloomIntensity = Mathf.Clamp(intensity, MinBloom, MaxBloom);
+            PlayerPrefs.SetFloat(BloomKey, BloomIntensity);
+            PlayerPrefs.Save();
+            ApplyPostProcessing();
+        }
+
+        public static void ApplyPostProcessing()
+        {
+            if (runtimePostVolume == null)
+            {
+                GameObject volObj = new GameObject("GameSettings_GlobalPostVolume");
+                Object.DontDestroyOnLoad(volObj);
+                runtimePostVolume = volObj.AddComponent<Volume>();
+                runtimePostVolume.isGlobal = true;
+                runtimePostVolume.priority = 50f;
+
+                VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                runtimeTonemapping = profile.Add<Tonemapping>(true);
+                runtimeTonemapping.mode.overrideState = true;
+                runtimeTonemapping.mode.value = TonemappingMode.ACES;
+
+                runtimeColorAdj = profile.Add<ColorAdjustments>(true);
+                runtimeColorAdj.postExposure.overrideState = true;
+
+                runtimeBloom = profile.Add<Bloom>(true);
+                runtimeBloom.threshold.overrideState = true;
+                runtimeBloom.threshold.value = 1.15f;
+                runtimeBloom.intensity.overrideState = true;
+                runtimeBloom.scatter.overrideState = true;
+                runtimeBloom.scatter.value = 0.58f;
+                runtimeBloom.clamp.overrideState = true;
+                runtimeBloom.clamp.value = 6.0f;
+
+                runtimePostVolume.profile = profile;
+            }
+
+            if (runtimeColorAdj != null)
+            {
+                runtimeColorAdj.active = true;
+                runtimeColorAdj.postExposure.value = Brightness;
+            }
+
+            if (runtimeBloom != null)
+            {
+                runtimeBloom.active = BloomIntensity > 0.01f;
+                runtimeBloom.intensity.value = BloomIntensity;
+            }
+
+            // Ensure URP post-processing is enabled on the player's camera
+            Camera[] cams = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
+            for (int i = 0; i < cams.Length; i++)
+            {
+                if (cams[i] == null || cams[i].targetTexture != null)
+                    continue;
+                UniversalAdditionalCameraData camData = cams[i].GetUniversalAdditionalCameraData();
+                if (camData != null && !camData.renderPostProcessing)
+                    camData.renderPostProcessing = true;
+            }
         }
 
         public static void SetSensitivity(float value, PlayerCam playerCam)

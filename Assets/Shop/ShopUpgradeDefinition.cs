@@ -29,7 +29,10 @@ namespace Archeology.Shop
         RelicCompassArrow,
         ConsumableTNT,
         ConsumableCaveFlare,
-        ConsumableEspresso
+        ConsumableEspresso,
+        ClimbingRope,
+        PlayerOxygenTank,
+        ToolHeadlampBattery
     }
 
     [Serializable]
@@ -108,6 +111,17 @@ namespace Archeology.Shop
                             costMultiplier = 1.6f,
                             maxLevel = 5,
                             valuePerLevel = 6f
+                        },
+                        new ShopUpgradeItem
+                        {
+                            id = "player_oxygen_tank",
+                            displayName = "Deep-Dive Oxygen Tank",
+                            description = "Increase Max Oxygen by +35 per level for deep 80m–100m dinosaur bone expeditions.",
+                            effectType = UpgradeEffectType.PlayerOxygenTank,
+                            baseCost = 55,
+                            costMultiplier = 1.6f,
+                            maxLevel = 5,
+                            valuePerLevel = 35f
                         },
                         new ShopUpgradeItem
                         {
@@ -206,6 +220,28 @@ namespace Archeology.Shop
                             costMultiplier = 1.8f,
                             maxLevel = 3,
                             valuePerLevel = 1f
+                        },
+                        new ShopUpgradeItem
+                        {
+                            id = "tool_climbing_rope",
+                            displayName = "Climbing Rope & Winch  [Key C]",
+                            description = "Unlocks the pit safety rope! Hold [C] to reel up from deep shafts. Lv.1: 11m/s | Lv.2: 17m/s | Lv.3: 25m/s.",
+                            effectType = UpgradeEffectType.ClimbingRope,
+                            baseCost = 90,
+                            costMultiplier = 1.85f,
+                            maxLevel = 3,
+                            valuePerLevel = 1f
+                        },
+                        new ShopUpgradeItem
+                        {
+                            id = "tool_headlamp_battery",
+                            displayName = "Expedition Headlamp Cell  [Key F]",
+                            description = "Increase Flashlight Battery (+35) & beam distance (+6m) per level for dark deep shafts.",
+                            effectType = UpgradeEffectType.ToolHeadlampBattery,
+                            baseCost = 50,
+                            costMultiplier = 1.55f,
+                            maxLevel = 5,
+                            valuePerLevel = 35f
                         },
                         new ShopUpgradeItem
                         {

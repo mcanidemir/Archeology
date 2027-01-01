@@ -49,9 +49,11 @@ namespace Archeology.Mining
         private static readonly Vector3[] OutPos = new Vector3[4];
         private static readonly float[] OutVal = new float[4];
 
+        private static readonly List<Color> ScratchColors = new List<Color>(2048);
+
         /// <summary>
         /// Extracts a smooth 3D mesh for the iso-surface <paramref name="density"/> &gt;= <paramref name="isoLevel"/>
-        /// across the full volume.
+        /// across the full volume, optionally baking 3D voxel sky-light into vertex colors.
         /// </summary>
         public static void BuildMesh(
             float[,,] density,
@@ -62,7 +64,8 @@ namespace Archeology.Mining
             List<Vector3> outNormals,
             List<Vector2> outUvs,
             List<int> outTriangles,
-            Mesh targetMesh)
+            Mesh targetMesh,
+            float[,,] skyLight = null)
         {
             BuildMeshRange(
                 density,
@@ -76,13 +79,14 @@ namespace Archeology.Mining
                 outNormals,
                 outUvs,
                 outTriangles,
-                targetMesh
+                targetMesh,
+                skyLight
             );
         }
 
         /// <summary>
         /// Extracts a smooth 3D mesh for a sub-region [xStart..xEnd), [yStart..yEnd), [zStart..zEnd)
-        /// of the density field, computing normals inline to avoid an extra RecalculateNormals pass.
+        /// of the density field, computing normals inline and optionally baking trilinear sky-light vertex colors.
         /// </summary>
         public static void BuildMeshRange(
             float[,,] density,
@@ -96,7 +100,8 @@ namespace Archeology.Mining
             List<Vector3> outNormals,
             List<Vector2> outUvs,
             List<int> outTriangles,
-            Mesh targetMesh)
+            Mesh targetMesh,
+            float[,,] skyLight = null)
         {
             outVertices.Clear();
             outNormals.Clear();
@@ -158,6 +163,63 @@ namespace Archeology.Mining
             targetMesh.SetVertices(outVertices);
             targetMesh.SetNormals(outNormals);
             targetMesh.SetUVs(0, outUvs);
+
+            // Bake smooth trilinear 3D voxel sky-light into vertex colors (white = 1.0 full sky light)
+            ScratchColors.Clear();
+            int vertCount = outVertices.Count;
+            if (ScratchColors.Capacity < vertCount)
+                ScratchColors.Capacity = vertCount;
+
+            if (skyLight != null)
+            {
+                int gxMax = skyLight.GetLength(0) - 1;
+                int gyMax = skyLight.GetLength(1) - 1;
+                int gzMax = skyLight.GetLength(2) - 1;
+                float invVoxel = 1f / Mathf.Max(0.0001f, voxelSize);
+                float sampleOffset = voxelSize * 0.65f;
+
+                for (int i = 0; i < vertCount; i++)
+                {
+                    Vector3 samplePos = outVertices[i] + outNormals[i] * sampleOffset;
+                    float fx = Mathf.Clamp((samplePos.x - originOffset.x) * invVoxel, 0f, gxMax - 0.001f);
+                    float fy = Mathf.Clamp((samplePos.y - originOffset.y) * invVoxel, 0f, gyMax - 0.001f);
+                    float fz = Mathf.Clamp((samplePos.z - originOffset.z) * invVoxel, 0f, gzMax - 0.001f);
+
+                    int x0 = (int)fx;
+                    int y0 = (int)fy;
+                    int z0 = (int)fz;
+                    float tx = fx - x0;
+                    float ty = fy - y0;
+                    float tz = fz - z0;
+
+                    float c000 = skyLight[x0, y0, z0];
+                    float c100 = skyLight[x0 + 1, y0, z0];
+                    float c010 = skyLight[x0, y0 + 1, z0];
+                    float c110 = skyLight[x0 + 1, y0 + 1, z0];
+                    float c001 = skyLight[x0, y0, z0 + 1];
+                    float c101 = skyLight[x0 + 1, y0, z0 + 1];
+                    float c011 = skyLight[x0, y0 + 1, z0 + 1];
+                    float c111 = skyLight[x0 + 1, y0 + 1, z0 + 1];
+
+                    float c00 = c000 + (c100 - c000) * tx;
+                    float c10 = c010 + (c110 - c010) * tx;
+                    float c01 = c001 + (c101 - c001) * tx;
+                    float c11 = c011 + (c111 - c011) * tx;
+
+                    float c0 = c00 + (c10 - c00) * ty;
+                    float c1 = c01 + (c11 - c01) * ty;
+                    float lightVal = Mathf.Clamp01(c0 + (c1 - c0) * tz);
+
+                    ScratchColors.Add(new Color(lightVal, lightVal, lightVal, 1f));
+                }
+            }
+            else
+            {
+                for (int i = 0; i < vertCount; i++)
+                    ScratchColors.Add(Color.white);
+            }
+
+            targetMesh.SetColors(ScratchColors);
             targetMesh.SetTriangles(outTriangles, 0, true);
         }
 

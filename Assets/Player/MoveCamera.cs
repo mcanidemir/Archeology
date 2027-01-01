@@ -48,6 +48,7 @@ public class MoveCamera : MonoBehaviour
             ShopUI.IsAnyShopOpen ||
             CustomizationUI.IsOpen ||
             ArtifactPickerUI.IsOpen ||
+            InventoryUI.IsOpen ||
             CheatMenu.IsOpen ||
             CoopChatUI.IsTyping)
         {

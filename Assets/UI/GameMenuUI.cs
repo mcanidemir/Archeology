@@ -131,6 +131,10 @@ namespace Archeology.UI
         private Text startSensValueText;
         private Slider startVolSlider;
         private Text startVolValueText;
+        private Slider startBrightnessSlider;
+        private Text startBrightnessValueText;
+        private Slider startBloomSlider;
+        private Text startBloomValueText;
         private Image[] startFpsButtonBgs;
         private Text startFpsValueText;
         private Image startVSyncOnBg;
@@ -142,6 +146,10 @@ namespace Archeology.UI
         private Text pauseSensValueText;
         private Slider pauseVolSlider;
         private Text pauseVolValueText;
+        private Slider pauseBrightnessSlider;
+        private Text pauseBrightnessValueText;
+        private Slider pauseBloomSlider;
+        private Text pauseBloomValueText;
         private Image[] pauseFpsButtonBgs;
         private Text pauseFpsValueText;
         private Image pauseVSyncOnBg;
@@ -263,7 +271,9 @@ namespace Archeology.UI
                         CustomizationUI.IsOpen ||
                         CustomizationUI.LastClosedFrame == Time.frameCount ||
                         ArtifactPickerUI.IsOpen ||
-                        ArtifactPickerUI.LastClosedFrame == Time.frameCount)
+                        ArtifactPickerUI.LastClosedFrame == Time.frameCount ||
+                        InventoryUI.IsOpen ||
+                        InventoryUI.LastClosedFrame == Time.frameCount)
                     {
                         return;
                     }
@@ -653,6 +663,24 @@ namespace Archeology.UI
             RefreshAllSettingSliders();
         }
 
+        private void OnBrightnessSliderChanged(float value)
+        {
+            if (syncingSliders)
+                return;
+
+            GameSettings.SetBrightness(value);
+            RefreshAllSettingSliders();
+        }
+
+        private void OnBloomSliderChanged(float value)
+        {
+            if (syncingSliders)
+                return;
+
+            GameSettings.SetBloomIntensity(value);
+            RefreshAllSettingSliders();
+        }
+
         private void OnTargetFpsSelected(int fps)
         {
             GameSettings.SetTargetFps(fps);
@@ -676,15 +704,23 @@ namespace Archeology.UI
             syncingSliders = true;
             float sens = GameSettings.Sensitivity;
             float vol = GameSettings.MasterVolume;
+            float brightness = GameSettings.Brightness;
+            float bloom = GameSettings.BloomIntensity;
             int targetFps = GameSettings.TargetFps;
             bool vsync = GameSettings.VSyncEnabled;
             int monitorIdx = GameSettings.SelectedMonitorIndex;
             string fpsLabel = vsync ? "VSYNC ACTIVE" : GameSettings.FormatFpsLabel(targetFps);
+            string brightnessLabel = brightness >= 0f ? $"+{brightness:0.00} EV" : $"{brightness:0.00} EV";
+            string bloomLabel = $"{Mathf.RoundToInt(bloom * 100f)}%";
 
             if (startSensSlider != null) startSensSlider.SetValueWithoutNotify(sens);
             if (startSensValueText != null) startSensValueText.text = Mathf.RoundToInt(sens).ToString();
             if (startVolSlider != null) startVolSlider.SetValueWithoutNotify(vol);
             if (startVolValueText != null) startVolValueText.text = $"{Mathf.RoundToInt(vol * 100f)}%";
+            if (startBrightnessSlider != null) startBrightnessSlider.SetValueWithoutNotify(brightness);
+            if (startBrightnessValueText != null) startBrightnessValueText.text = brightnessLabel;
+            if (startBloomSlider != null) startBloomSlider.SetValueWithoutNotify(bloom);
+            if (startBloomValueText != null) startBloomValueText.text = bloomLabel;
             if (startFpsValueText != null) startFpsValueText.text = fpsLabel;
             RefreshFpsButtonHighlights(startFpsButtonBgs, targetFps);
             RefreshVSyncButtonHighlights(startVSyncOnBg, startVSyncOffBg, vsync);
@@ -694,6 +730,10 @@ namespace Archeology.UI
             if (pauseSensValueText != null) pauseSensValueText.text = Mathf.RoundToInt(sens).ToString();
             if (pauseVolSlider != null) pauseVolSlider.SetValueWithoutNotify(vol);
             if (pauseVolValueText != null) pauseVolValueText.text = $"{Mathf.RoundToInt(vol * 100f)}%";
+            if (pauseBrightnessSlider != null) pauseBrightnessSlider.SetValueWithoutNotify(brightness);
+            if (pauseBrightnessValueText != null) pauseBrightnessValueText.text = brightnessLabel;
+            if (pauseBloomSlider != null) pauseBloomSlider.SetValueWithoutNotify(bloom);
+            if (pauseBloomValueText != null) pauseBloomValueText.text = bloomLabel;
             if (pauseFpsValueText != null) pauseFpsValueText.text = fpsLabel;
             RefreshFpsButtonHighlights(pauseFpsButtonBgs, targetFps);
             RefreshVSyncButtonHighlights(pauseVSyncOnBg, pauseVSyncOffBg, vsync);
@@ -1183,8 +1223,8 @@ namespace Archeology.UI
             VerticalLayoutGroup vLayout = root.GetComponent<VerticalLayoutGroup>();
             if (vLayout != null)
             {
-                vLayout.spacing = 10f;
-                vLayout.padding = new RectOffset(28, 28, 16, 16);
+                vLayout.spacing = 6f;
+                vLayout.padding = new RectOffset(28, 28, 10, 10);
             }
 
             CreateCardHeader(root.transform, "SETTINGS");
@@ -1195,11 +1235,17 @@ namespace Archeology.UI
             CreateSliderRow(root.transform, "Master Audio Volume", 0f, 1f, GameSettings.MasterVolume,
                 OnVolumeSliderChanged, out startVolSlider, out startVolValueText);
 
+            CreateSliderRow(root.transform, "Brightness (Exposure)", GameSettings.MinBrightness, GameSettings.MaxBrightness, GameSettings.Brightness,
+                OnBrightnessSliderChanged, out startBrightnessSlider, out startBrightnessValueText);
+
+            CreateSliderRow(root.transform, "Bloom Intensity", GameSettings.MinBloom, GameSettings.MaxBloom, GameSettings.BloomIntensity,
+                OnBloomSliderChanged, out startBloomSlider, out startBloomValueText);
+
             CreateFpsSelectorRow(root.transform, out startFpsButtonBgs, out startFpsValueText);
             CreateVSyncToggleRow(root.transform, out startVSyncOnBg, out startVSyncOffBg);
             CreateMonitorSelectorRow(root.transform, out startMonitorButtonBgs, out startMonitorButtonValues);
 
-            CreateGildedCtaButton(root.transform, "BACK", 46f, () => SelectStartTab(StartTab.Overview));
+            CreateGildedCtaButton(root.transform, "BACK", 40f, () => SelectStartTab(StartTab.Overview));
 
             return root;
         }
@@ -1210,7 +1256,7 @@ namespace Archeology.UI
             pauseMenuRoot.AddComponent<Image>().color = new Color(0.06f, 0.04f, 0.02f, 0.72f);
 
             // Centered Thieves' Joust framed pause plaque (generous height so all buttons, settings, and Steam code fit cleanly)
-            GameObject cardOuter = CreateRect("PauseCardOuter", pauseMenuRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-300f, -365f), new Vector2(300f, 365f));
+            GameObject cardOuter = CreateRect("PauseCardOuter", pauseMenuRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-310f, -415f), new Vector2(310f, 415f));
             cardOuter.AddComponent<Image>().color = InkBlack;
 
             GameObject cardInner = CreateRect("PauseCardInner", cardOuter.transform, Vector2.zero, Vector2.one, new Vector2(6f, 6f), new Vector2(-6f, -6f));
@@ -1274,13 +1320,13 @@ namespace Archeology.UI
             pauseCodeSection.SetActive(false);
 
             // Pause Settings Panel (Parchment card inside Pause Menu)
-            pauseSettingsPanel = CreateRect("PauseSettingsPanel", cardInner.transform, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.75f), Vector2.zero, Vector2.zero);
+            pauseSettingsPanel = CreateRect("PauseSettingsPanel", cardInner.transform, new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.79f), Vector2.zero, Vector2.zero);
             pauseSettingsPanel.AddComponent<Image>().color = ParchmentBg;
             AddGoldOutline(pauseSettingsPanel, GoldMid, 2f);
 
             VerticalLayoutGroup settingsLayout = pauseSettingsPanel.AddComponent<VerticalLayoutGroup>();
-            settingsLayout.spacing = 8f;
-            settingsLayout.padding = new RectOffset(24, 24, 12, 12);
+            settingsLayout.spacing = 6f;
+            settingsLayout.padding = new RectOffset(22, 22, 10, 10);
             settingsLayout.childControlWidth = true;
             settingsLayout.childControlHeight = true;
             settingsLayout.childForceExpandWidth = true;
@@ -1291,10 +1337,14 @@ namespace Archeology.UI
                 OnSensitivitySliderChanged, out pauseSensSlider, out pauseSensValueText);
             CreateSliderRow(pauseSettingsPanel.transform, "Master Audio Volume", 0f, 1f, GameSettings.MasterVolume,
                 OnVolumeSliderChanged, out pauseVolSlider, out pauseVolValueText);
+            CreateSliderRow(pauseSettingsPanel.transform, "Brightness (Exposure)", GameSettings.MinBrightness, GameSettings.MaxBrightness, GameSettings.Brightness,
+                OnBrightnessSliderChanged, out pauseBrightnessSlider, out pauseBrightnessValueText);
+            CreateSliderRow(pauseSettingsPanel.transform, "Bloom Intensity", GameSettings.MinBloom, GameSettings.MaxBloom, GameSettings.BloomIntensity,
+                OnBloomSliderChanged, out pauseBloomSlider, out pauseBloomValueText);
             CreateFpsSelectorRow(pauseSettingsPanel.transform, out pauseFpsButtonBgs, out pauseFpsValueText);
             CreateVSyncToggleRow(pauseSettingsPanel.transform, out pauseVSyncOnBg, out pauseVSyncOffBg);
             CreateMonitorSelectorRow(pauseSettingsPanel.transform, out pauseMonitorButtonBgs, out pauseMonitorButtonValues);
-            CreateGildedCtaButton(pauseSettingsPanel.transform, "BACK", 44f, () => SetPauseSettingsVisible(false));
+            CreateGildedCtaButton(pauseSettingsPanel.transform, "BACK", 40f, () => SetPauseSettingsVisible(false));
 
             pauseSettingsPanel.SetActive(false);
             pauseMenuRoot.SetActive(false);
@@ -1409,12 +1459,12 @@ namespace Archeology.UI
         {
             GameObject container = new GameObject($"{title}Row", typeof(RectTransform));
             container.transform.SetParent(parent, false);
-            container.AddComponent<LayoutElement>().preferredHeight = 64f;
+            container.AddComponent<LayoutElement>().preferredHeight = 50f;
 
-            Text label = CreateText("Label", container.transform, title, 21, FontStyle.Bold, ParchmentInk, TextAnchor.MiddleLeft);
+            Text label = CreateText("Label", container.transform, title, 19, FontStyle.Bold, ParchmentInk, TextAnchor.MiddleLeft);
             SetAnchors(label.rectTransform, new Vector2(0f, 0.55f), new Vector2(0.75f, 1f), Vector2.zero, Vector2.zero);
 
-            valueText = CreateText("Value", container.transform, string.Empty, 21, FontStyle.Bold, ParchmentAccent, TextAnchor.MiddleRight);
+            valueText = CreateText("Value", container.transform, string.Empty, 19, FontStyle.Bold, ParchmentAccent, TextAnchor.MiddleRight);
             SetAnchors(valueText.rectTransform, new Vector2(0.75f, 0.55f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
 
             GameObject sliderObj = CreateRect("Slider", container.transform, new Vector2(0f, 0.08f), new Vector2(1f, 0.48f), Vector2.zero, Vector2.zero);

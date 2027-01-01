@@ -65,7 +65,7 @@ namespace Archeology.Shop
         private bool capturedBaseStats;
         private float baseMoveSpeed = 7f;
         private float baseJumpForce = 5.5f;
-        private int baseInventoryCap = 24;
+        private int baseInventoryCap = 8;
         private float baseDigRadius = 0.95f;
         private float baseDigStrength = 0.85f;
         private float baseSwingCooldown = 0.45f;
@@ -426,9 +426,8 @@ namespace Archeology.Shop
                 baseJumpForce = pm.JumpForce;
             }
 
-            PlayerInventory inv = FindFirstObjectByType<PlayerInventory>();
-            if (inv != null)
-                baseInventoryCap = inv.MaxCapacity;
+            // Keep starting satchel capacity at 8 (upgradable via Expanded Relic Satchel)
+            baseInventoryCap = 8;
 
             DiggableDirtPatch patch = FindFirstObjectByType<DiggableDirtPatch>();
             if (patch != null)
@@ -544,6 +543,21 @@ namespace Archeology.Shop
             if (compass != null)
             {
                 compass.SetCompassLevel(compassLevel);
+            }
+
+            // Apply Climbing Rope & Winch upgrade (Lv.0 = locked, Lv.1..3 = unlocked & faster)
+            DigPitRopeSystem rope = FindFirstObjectByType<DigPitRopeSystem>();
+            if (rope != null)
+            {
+                rope.SetRopeLevel(GetUpgradeLevel("tool_climbing_rope"));
+            }
+
+            // Apply Deep-Dive Oxygen Tank & Headlamp Battery upgrades
+            Archeology.Player.OxygenAndHeadlampSystem oxyLamp = FindFirstObjectByType<Archeology.Player.OxygenAndHeadlampSystem>();
+            if (oxyLamp != null)
+            {
+                oxyLamp.ApplyOxygenUpgradeLevel(GetUpgradeLevel("player_oxygen_tank"));
+                oxyLamp.ApplyHeadlampUpgradeLevel(GetUpgradeLevel("tool_headlamp_battery"));
             }
         }
     }

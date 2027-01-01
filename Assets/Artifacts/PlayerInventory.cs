@@ -11,7 +11,7 @@ namespace Archeology.Artifacts
     public class PlayerInventory : MonoBehaviour
     {
         [Header("Capacity")]
-        [SerializeField, Min(1)] private int maxCapacity = 24;
+        [SerializeField, Min(1)] private int maxCapacity = 8;
 
         [Header("Events")]
         [SerializeField] private UnityEvent onInventoryChanged;

@@ -6,6 +6,7 @@ public class PlayerMovement : MonoBehaviour
 {
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 7f;
+    [SerializeField, Min(1f)] private float sprintSpeedMultiplier = 1.48f;
     [SerializeField] private float groundAcceleration = 55f;
     [Tooltip("Exponential damping rate when releasing movement keys on the ground (lower = longer momentum glide).")]
     [SerializeField, Min(0.5f)] private float stopDamping = 6.5f;
@@ -35,6 +36,7 @@ public class PlayerMovement : MonoBehaviour
     private Transform playerObj;
     private bool localBeanVisible;
     private bool isClimbingRope;
+    private bool isSprinting;
     private float horizontalInput;
     private float verticalInput;
     private Vector3 horizontalVelocity;
@@ -241,7 +243,9 @@ public class PlayerMovement : MonoBehaviour
             moveDirection.Normalize();
 
         bool hasInput = moveDirection.sqrMagnitude > 0.0001f;
-        Vector3 targetHorizVel = moveDirection * moveSpeed;
+        isSprinting = hasInput && grounded && Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
+        float effectiveSpeed = isSprinting ? moveSpeed * sprintSpeedMultiplier : moveSpeed;
+        Vector3 targetHorizVel = moveDirection * effectiveSpeed;
 
         if (grounded)
         {
